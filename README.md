@@ -17,13 +17,10 @@ The project is currently focused on creating a fast and simple room-based chat s
 
 ## 🌐 Live Demo
 
-**Frontend:**  
+**website:**  
 https://chatsphere.pages.dev/
 
-**Backend:**  
-https://chatsphere-server.ayushranjan1492008.workers.dev/
 
----
 
 ## ✨ Current Features
 
