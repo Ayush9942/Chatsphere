@@ -3,161 +3,393 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <title>ChatSphere</title>
     <meta name="description" content="Real-time two-person browser chat with room codes.">
     <meta property="og:title" content="ChatSphere">
     <meta property="og:description" content="Real-time two-person browser chat with room codes.">
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+    <!-- Ambient Material 3 Tonal Backdrop -->
+    <div class="ambient-canvas" aria-hidden="true">
+        <div class="ambient-orb orb-teal"></div>
+        <div class="ambient-orb orb-azure"></div>
+        <div class="ambient-orb orb-mist"></div>
+    </div>
+
     <!-- =========================
          CONNECTION SCREEN
     ========================== -->
+    <main class="app-shell" id="connectionScreen">
 
-    <main class="app" id="connectionScreen">
+        <div class="glass-stage">
 
-        <section class="welcome">
-
-            <img
-                src="logo.png"
-                alt="ChatSphere Logo"
-                class="logo"
-            >
-
-            <h1>ChatSphere</h1>
-
-            <p class="tagline">
-                Connect • Message • Share
-            </p>
-
-        </section>
-
-
-        <section class="connection-card">
-
-            <h2>Start a Connection</h2>
-
-            <button id="createRoom">
-                Create Room
-            </button>
-
-
-            <div id="roomContainer" class="room-container">
-
-                <p>Your Room Code</p>
-
-                <div class="room-code-box">
-
-                    <span id="generatedCode">
-                        ABC123
-                    </span>
-
-                    <button id="copyCode" class="copy-button">
-                        Copy
-                    </button>
-
+            <!-- Top utility bar inside the glass stage -->
+            <header class="stage-topbar">
+                <div class="brand-lockup">
+                    <div class="brand-icon-frame">
+                        <img src="logo.png" alt="ChatSphere logo" class="brand-icon" referrerpolicy="no-referrer">
+                    </div>
+                    <span class="brand-wordmark">ChatSphere</span>
                 </div>
 
-                <button id="enterRoom" class="enter-button">
-                    Enter Chat
+                <button
+                    type="button"
+                    class="icon-btn theme-toggle"
+                    id="themeToggleHome"
+                    aria-label="Toggle dark theme"
+                    title="Switch appearance"
+                >
+                    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
                 </button>
+            </header>
+
+            <div class="connection-grid">
+
+                <!-- Left Column: Brand & Value Proposition -->
+                <section class="welcome-panel">
+                    <div class="hero-emblem">
+                        <img
+                            src="logo.png"
+                            alt="ChatSphere Logo"
+                            class="logo"
+                            referrerpolicy="no-referrer"
+                        >
+                    </div>
+
+                    <h1 class="hero-title">Private two-person chat, without accounts.</h1>
+
+                    <p class="tagline">
+                        Connect <span aria-hidden="true">·</span> Message <span aria-hidden="true">·</span> Share
+                    </p>
+
+                    <ul class="feature-list">
+                        <li class="feature-item">
+                            <span class="feature-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="feature-title">Instant room codes</p>
+                                <p class="feature-desc">Generate a 6-character code and share it directly with one person.</p>
+                            </div>
+                        </li>
+                        <li class="feature-item">
+                            <span class="feature-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="feature-title">Real-time delivery</p>
+                                <p class="feature-desc">Live WebSocket relay keeps messages synchronized across browsers.</p>
+                            </div>
+                        </li>
+                        <li class="feature-item">
+                            <span class="feature-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="feature-title">Zero sign-up required</p>
+                                <p class="feature-desc">Open a room in seconds from desktop or mobile with nothing to install.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+
+                <!-- Right Column: Room Actions -->
+                <section class="connection-panel" aria-labelledby="startConnectionHeading">
+                    <div class="panel-header">
+                        <h2 id="startConnectionHeading">Start a conversation</h2>
+                        <p class="panel-subtitle">Create a private room or join with an existing code.</p>
+                    </div>
+
+                    <!-- Create Room Flow -->
+                    <div class="action-block">
+                        <button type="button" id="createRoom" class="m3-btn m3-btn-primary">
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            <span>Create Room</span>
+                        </button>
+
+                        <div id="roomContainer" class="room-container" aria-live="polite">
+                            <p class="field-label">Your room code</p>
+
+                            <div class="room-code-box">
+                                <span id="generatedCode" class="code-text">ABC123</span>
+
+                                <button type="button" id="copyCode" class="m3-btn m3-btn-tonal-sm">
+                                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                    <span id="copyCodeLabel">Copy</span>
+                                </button>
+                            </div>
+
+                            <button type="button" id="enterRoom" class="m3-btn m3-btn-secondary enter-button">
+                                <span>Enter Chat</span>
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M5 12h14M13 5l7 7-7 7"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="divider" role="separator">
+                        <span>or join existing</span>
+                    </div>
+
+                    <!-- Join Room Flow -->
+                    <div class="action-block">
+                        <label for="roomCode" class="field-label">Room code</label>
+                        <div class="input-wrapper">
+                            <input
+                                type="text"
+                                id="roomCode"
+                                class="m3-input code-input"
+                                placeholder="Enter 6-character code"
+                                maxlength="12"
+                                autocomplete="off"
+                                spellcheck="false"
+                            >
+                        </div>
+                        <p id="joinError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                        <button type="button" id="joinRoom" class="m3-btn m3-btn-tonal">
+                            <span>Join Room</span>
+                        </button>
+                    </div>
+                </section>
 
             </div>
-
-
-            <div class="divider">
-                <span>OR</span>
-            </div>
-
-
-            <input
-                type="text"
-                id="roomCode"
-                placeholder="Enter room code"
-                autocomplete="off"
-            >
-
-            <button id="joinRoom">
-                Join Room
-            </button>
-
-        </section>
-
+        </div>
     </main>
 
 
     <!-- =========================
          CHAT SCREEN
     ========================== -->
+    <main class="chat-shell" id="chatScreen" aria-label="Chat room">
 
-    <main class="chat-screen" id="chatScreen">
+        <div class="chat-glass-frame">
 
-        <!-- HEADER -->
+            <!-- Desktop Side Rail (Room Details) -->
+            <aside class="chat-rail" aria-label="Room details">
+                <div class="rail-brand">
+                    <div class="brand-icon-frame small">
+                        <img src="logo.png" alt="ChatSphere" class="brand-icon" referrerpolicy="no-referrer">
+                    </div>
+                    <span class="brand-wordmark">ChatSphere</span>
+                </div>
 
-        <header class="chat-header">
+                <div class="rail-section">
+                    <p class="rail-label">Active room</p>
+                    <div class="rail-code-row">
+                        <span id="railRoomCode" class="rail-code">------</span>
+                        <button type="button" id="railCopyCode" class="icon-btn-sm" aria-label="Copy room code" title="Copy room code">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="rail-hint">Share this code with the person you want to message.</p>
+                </div>
 
-            <button id="backButton" class="back-button">
-                ←
-            </button>
+                <div class="rail-divider"></div>
 
-            <div class="chat-info">
+                <div class="rail-section">
+                    <p class="rail-label">Connection</p>
+                    <div class="rail-status-line" id="railConnectionStatus">
+                        <span class="status-dot connecting" aria-hidden="true"></span>
+                        <span class="status-text">Connecting</span>
+                    </div>
+                    <p class="rail-meta" id="sessionMessageCount">0 messages this session</p>
+                </div>
 
-                <h2>ChatSphere</h2>
+                <div class="rail-footer">
+                    <button type="button" id="railReconnectBtn" class="m3-btn m3-btn-tonal-full hidden">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                            <path d="M16 16h5v5"></path>
+                        </svg>
+                        <span>Reconnect</span>
+                    </button>
+                    <button type="button" id="railClearChat" class="m3-btn m3-btn-ghost">
+                        <span>Clear messages</span>
+                    </button>
+                    <button type="button" id="railLeaveBtn" class="m3-btn m3-btn-danger-ghost">
+                        <span>Leave room</span>
+                    </button>
+                </div>
+            </aside>
 
-                <span id="connectionStatus">
-                    🟢 Connected
-                </span>
+            <!-- Main Chat Conversation Surface -->
+            <div class="chat-main">
+
+                <!-- HEADER -->
+                <header class="chat-header">
+                    <button type="button" id="backButton" class="icon-btn back-button" aria-label="Leave room">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M19 12H5M12 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+
+                    <div class="chat-info">
+                        <h2 id="chatRoomHeading">ChatSphere</h2>
+                        <span id="connectionStatus" class="connection-status" data-state="connecting">
+                            <span class="status-dot connecting" aria-hidden="true"></span>
+                            <span class="status-label">Connecting</span>
+                        </span>
+                    </div>
+
+                    <div class="header-actions">
+                        <button
+                            type="button"
+                            class="icon-btn theme-toggle"
+                            id="themeToggleChat"
+                            aria-label="Toggle dark theme"
+                            title="Switch appearance"
+                        >
+                            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4"></circle>
+                                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                            </svg>
+                            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                            </svg>
+                        </button>
+
+                        <button type="button" id="roomInfoButton" class="icon-btn room-info-button" aria-label="Room information" aria-haspopup="dialog">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 16v-4M12 8h.01"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- MESSAGES -->
+                <section
+                    class="messages"
+                    id="messages"
+                    aria-live="polite"
+                    aria-label="Message history"
+                >
+                    <div class="system-message">
+                        You joined the room
+                    </div>
+                </section>
+
+                <!-- MESSAGE INPUT -->
+                <footer class="message-area">
+                    <div class="composer-shell">
+                        <input
+                            type="text"
+                            id="messageInput"
+                            class="composer-input"
+                            placeholder="Write a message..."
+                            autocomplete="off"
+                            aria-label="Message text"
+                        >
+
+                        <button
+                            type="button"
+                            id="sendMessage"
+                            class="send-button"
+                            aria-label="Send message"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 2L11 13"></path>
+                                <path d="M22 2L15 22l-4-9-9-4 20-7z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </footer>
 
             </div>
-
-            <button id="roomInfoButton" class="room-info-button">
-                ⓘ
-            </button>
-
-        </header>
-
-
-        <!-- MESSAGES -->
-
-        <section
-            class="messages"
-            id="messages"
-        >
-
-            <div class="system-message">
-                You joined the room
-            </div>
-
-        </section>
-
-
-        <!-- MESSAGE INPUT -->
-
-        <footer class="message-area">
-
-            <input
-                type="text"
-                id="messageInput"
-                placeholder="Type a message..."
-                autocomplete="off"
-            >
-
-            <button
-                id="sendMessage"
-                class="send-button"
-            >
-                ➤
-            </button>
-
-        </footer>
+        </div>
 
     </main>
 
+    <!-- =========================
+         ROOM INFO SHEET / DIALOG
+    ========================== -->
+    <div id="roomInfoOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="sheetTitle">Room details</h3>
+                <button type="button" id="closeRoomInfo" class="icon-btn-sm" aria-label="Close room details">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="sheet-body">
+                <div class="sheet-block">
+                    <p class="rail-label">Room code</p>
+                    <div class="room-code-box">
+                        <span id="sheetRoomCode" class="code-text">------</span>
+                        <button type="button" id="sheetCopyCode" class="m3-btn m3-btn-tonal-sm">
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sheet-meta-row">
+                    <span>Status</span>
+                    <span id="sheetConnectionStatus" class="sheet-status-value">Connecting</span>
+                </div>
+
+                <div class="sheet-meta-row">
+                    <span>Messages</span>
+                    <span id="sheetMessageCount" class="tabular-nums">0</span>
+                </div>
+            </div>
+
+            <div class="sheet-actions">
+                <button type="button" id="sheetReconnectBtn" class="m3-btn m3-btn-tonal hidden">
+                    <span>Reconnect</span>
+                </button>
+                <button type="button" id="sheetClearChat" class="m3-btn m3-btn-ghost">
+                    <span>Clear messages</span>
+                </button>
+                <button type="button" id="sheetLeaveRoom" class="m3-btn m3-btn-danger-ghost">
+                    <span>Leave room</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Material 3 Glass Snackbar -->
+    <div id="snackbar" class="snackbar" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <script src="script.js"></script>
 
