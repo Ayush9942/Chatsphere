@@ -46,6 +46,10 @@ const wsSelfProfileBtn = document.getElementById("wsSelfProfileBtn");
 const wsSelfAvatar = document.getElementById("wsSelfAvatar");
 const wsSelfHandle = document.getElementById("wsSelfHandle");
 const openSettingsBtn = document.getElementById("openSettingsBtn");
+const wsOpenSearchBtn = document.getElementById("wsOpenSearchBtn");
+const wsSearchOverlay = document.getElementById("wsSearchOverlay");
+const wsSearchBackBtn = document.getElementById("wsSearchBackBtn");
+const wsSearchClearBtn = document.getElementById("wsSearchClearBtn");
 const wsDmSearchInput = document.getElementById("wsDmSearchInput");
 const wsDmSearchBtn = document.getElementById("wsDmSearchBtn");
 const wsDmSearchResults = document.getElementById("wsDmSearchResults");
@@ -1595,12 +1599,9 @@ function renderAuthStateUI() {
         savedRoomsList.innerHTML = "";
         if (wsSavedRoomsBlock) wsSavedRoomsBlock.classList.add("hidden");
         if (wsSavedRoomsList) wsSavedRoomsList.innerHTML = "";
-        if (wsDmSearchResults) {
-            wsDmSearchResults.innerHTML = "";
-            wsDmSearchResults.classList.add("hidden");
-        }
+        closeWsSearchOverlay();
         if (wsDmInboxList) {
-            wsDmInboxList.innerHTML = '<p class="empty-hint">No direct messages yet. Search a username above to start chatting.</p>';
+            wsDmInboxList.innerHTML = '<p class="empty-hint">No direct messages yet. Tap Search above to find people and start chatting.</p>';
         }
         dmSearchResults.innerHTML = "";
         dmSearchResults.classList.add("hidden");
@@ -1849,8 +1850,57 @@ window.addEventListener("pagehide", () => {
 
 
 // =========================
-// DM USERNAME SEARCH
+// DM USERNAME SEARCH (DEDICATED SEARCH POPUP)
 // =========================
+
+let wsSearchDebounceTimer = null;
+
+function renderWsSearchIdleState() {
+    if (!wsDmSearchResults) return;
+    wsDmSearchResults.classList.remove("hidden");
+    wsDmSearchResults.innerHTML = `
+        <div class="ws-search-idle">
+            <svg class="ws-search-idle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+            </svg>
+            <p class="ws-search-idle-title">Find people on ChatSphere</p>
+            <p class="ws-search-idle-desc">Search any registered @username to view their profile or start a direct message.</p>
+        </div>
+    `;
+}
+
+function syncWsSearchClearButton() {
+    if (!wsSearchClearBtn || !wsDmSearchInput) return;
+    wsSearchClearBtn.classList.toggle("hidden", !wsDmSearchInput.value.trim());
+}
+
+function openWsSearchOverlay() {
+    if (!wsSearchOverlay) return;
+    if (!currentUserProfile) {
+        openAuthModal("main");
+        return;
+    }
+    wsSearchOverlay.classList.add("open");
+    wsSearchOverlay.setAttribute("aria-hidden", "false");
+    syncWsSearchClearButton();
+    if (wsDmSearchInput && !wsDmSearchInput.value.trim()) {
+        renderWsSearchIdleState();
+    }
+    setTimeout(() => {
+        if (wsDmSearchInput) wsDmSearchInput.focus();
+    }, 60);
+}
+
+function closeWsSearchOverlay() {
+    clearTimeout(wsSearchDebounceTimer);
+    if (!wsSearchOverlay) return;
+    wsSearchOverlay.classList.remove("open");
+    wsSearchOverlay.setAttribute("aria-hidden", "true");
+    if (wsDmSearchInput) wsDmSearchInput.value = "";
+    syncWsSearchClearButton();
+    renderWsSearchIdleState();
+}
 
 async function runUsernameSearch(inputEl = wsDmSearchInput, resultsEl = wsDmSearchResults, btnEl = wsDmSearchBtn) {
     if (!currentUserProfile) {
@@ -1943,8 +1993,12 @@ async function runUsernameSearch(inputEl = wsDmSearchInput, resultsEl = wsDmSear
                 actionBtn.disabled = true;
                 try {
                     const dmDoc = await ensureDirectConversation(currentUserProfile, userEntry);
-                    resultsEl.classList.add("hidden");
-                    inputEl.value = "";
+                    if (resultsEl === wsDmSearchResults) {
+                        closeWsSearchOverlay();
+                    } else {
+                        resultsEl.classList.add("hidden");
+                        inputEl.value = "";
+                    }
                     openDirectMessageChat({
                         dmId: dmDoc.id,
                         otherUid: userEntry.uid,
@@ -1974,20 +2028,50 @@ async function runUsernameSearch(inputEl = wsDmSearchInput, resultsEl = wsDmSear
     }
 }
 
+if (wsOpenSearchBtn) {
+    wsOpenSearchBtn.addEventListener("click", openWsSearchOverlay);
+}
+if (wsSearchBackBtn) {
+    wsSearchBackBtn.addEventListener("click", closeWsSearchOverlay);
+}
+if (wsSearchClearBtn) {
+    wsSearchClearBtn.addEventListener("click", () => {
+        clearTimeout(wsSearchDebounceTimer);
+        if (wsDmSearchInput) {
+            wsDmSearchInput.value = "";
+            wsDmSearchInput.focus();
+        }
+        syncWsSearchClearButton();
+        renderWsSearchIdleState();
+    });
+}
 if (wsDmSearchBtn) {
-    wsDmSearchBtn.addEventListener("click", () => runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn));
+    wsDmSearchBtn.addEventListener("click", () => {
+        clearTimeout(wsSearchDebounceTimer);
+        runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn);
+    });
 }
 if (wsDmSearchInput) {
     wsDmSearchInput.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
             event.preventDefault();
+            clearTimeout(wsSearchDebounceTimer);
             runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn);
         }
     });
     wsDmSearchInput.addEventListener("input", () => {
-        if (!wsDmSearchInput.value.trim() && wsDmSearchResults) {
-            wsDmSearchResults.classList.add("hidden");
+        syncWsSearchClearButton();
+        clearTimeout(wsSearchDebounceTimer);
+        const term = wsDmSearchInput.value.trim();
+        if (!term) {
+            renderWsSearchIdleState();
+            return;
         }
+        wsSearchDebounceTimer = setTimeout(() => {
+            if (wsSearchOverlay && wsSearchOverlay.classList.contains("open")) {
+                runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn);
+            }
+        }, 280);
     });
 }
 if (dmSearchBtn) {
@@ -2822,6 +2906,8 @@ function openDirectMessageChat({
         return;
     }
 
+    closeWsSearchOverlay();
+
     if (socket) {
         intentionalClose = true;
         socket.close();
@@ -3156,11 +3242,29 @@ if (roomInfoOverlay) {
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-        if (roomInfoOverlay && roomInfoOverlay.classList.contains("open")) closeSheet();
-        if (authOverlay && authOverlay.classList.contains("open")) closeAuthModalDialog();
-        if (settingsOverlay && settingsOverlay.classList.contains("open")) closeSettingsModalDialog();
-        if (userProfileOverlay && userProfileOverlay.classList.contains("open")) closeUserProfileViewer();
-        if (inviteJoinOverlay && inviteJoinOverlay.classList.contains("open")) closeInviteJoinModal(true);
+        if (roomInfoOverlay && roomInfoOverlay.classList.contains("open")) {
+            closeSheet();
+            return;
+        }
+        if (authOverlay && authOverlay.classList.contains("open")) {
+            closeAuthModalDialog();
+            return;
+        }
+        if (settingsOverlay && settingsOverlay.classList.contains("open")) {
+            closeSettingsModalDialog();
+            return;
+        }
+        if (userProfileOverlay && userProfileOverlay.classList.contains("open")) {
+            closeUserProfileViewer();
+            return;
+        }
+        if (inviteJoinOverlay && inviteJoinOverlay.classList.contains("open")) {
+            closeInviteJoinModal(true);
+            return;
+        }
+        if (wsSearchOverlay && wsSearchOverlay.classList.contains("open")) {
+            closeWsSearchOverlay();
+        }
     }
 });
 

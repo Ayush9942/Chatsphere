@@ -389,26 +389,16 @@
                             <h2 class="ws-section-title">Direct Messages</h2>
                         </div>
 
-                        <div class="dm-search-row">
-                            <input
-                                type="search"
-                                id="wsDmSearchInput"
-                                class="m3-input"
-                                placeholder="Search @username..."
-                                maxlength="24"
-                                autocomplete="off"
-                                spellcheck="false"
-                                aria-label="Search username"
-                            >
-                            <button type="button" id="wsDmSearchBtn" class="m3-btn m3-btn-tonal-sm dm-search-btn">
-                                Search
-                            </button>
-                        </div>
-
-                        <div id="wsDmSearchResults" class="dm-results-list hidden" aria-live="polite"></div>
+                        <button type="button" id="wsOpenSearchBtn" class="ws-search-trigger" aria-label="Search users by username" aria-haspopup="dialog">
+                            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <path d="m21 21-4.35-4.35"></path>
+                            </svg>
+                            <span>Search @username...</span>
+                        </button>
 
                         <div id="wsDmInboxList" class="ws-dm-list" aria-live="polite">
-                            <p class="empty-hint">No direct messages yet. Search a username above to start chatting.</p>
+                            <p class="empty-hint">No direct messages yet. Tap Search above to find people and start chatting.</p>
                         </div>
                     </section>
 
@@ -479,6 +469,59 @@
                             <div id="wsSavedRoomsList" class="saved-rooms-list"></div>
                         </div>
                     </section>
+                </div>
+
+                <!-- Dedicated Search Popup (Covers Left Pane on Tablet/Desktop, Full Screen on Mobile) -->
+                <div
+                    id="wsSearchOverlay"
+                    class="ws-search-overlay"
+                    role="dialog"
+                    aria-modal="false"
+                    aria-label="Search users"
+                    aria-hidden="true"
+                >
+                    <header class="ws-search-overlay-header">
+                        <button type="button" id="wsSearchBackBtn" class="icon-btn ws-search-back-btn" aria-label="Close search" title="Back">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M19 12H5M12 19l-7-7 7-7"></path>
+                            </svg>
+                        </button>
+
+                        <div class="ws-search-input-wrap">
+                            <input
+                                type="search"
+                                id="wsDmSearchInput"
+                                class="m3-input ws-search-input"
+                                placeholder="Search @username..."
+                                maxlength="24"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Search username"
+                            >
+                            <button type="button" id="wsSearchClearBtn" class="ws-search-clear-btn hidden" aria-label="Clear search">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M18 6L6 18M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <button type="button" id="wsDmSearchBtn" class="m3-btn m3-btn-tonal-sm ws-search-submit-btn">
+                            Search
+                        </button>
+                    </header>
+
+                    <div class="ws-search-overlay-body">
+                        <div id="wsDmSearchResults" class="dm-results-list ws-search-results-full" aria-live="polite">
+                            <div class="ws-search-idle">
+                                <svg class="ws-search-idle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.35-4.35"></path>
+                                </svg>
+                                <p class="ws-search-idle-title">Find people on ChatSphere</p>
+                                <p class="ws-search-idle-desc">Search any registered @username to view their profile or start a direct message.</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </aside>
 
