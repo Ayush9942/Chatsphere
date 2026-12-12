@@ -1897,7 +1897,10 @@ function closeWsSearchOverlay() {
     if (!wsSearchOverlay) return;
     wsSearchOverlay.classList.remove("open");
     wsSearchOverlay.setAttribute("aria-hidden", "true");
-    if (wsDmSearchInput) wsDmSearchInput.value = "";
+    if (wsDmSearchInput) {
+        wsDmSearchInput.value = "";
+        wsDmSearchInput.blur();
+    }
     syncWsSearchClearButton();
     renderWsSearchIdleState();
 }
@@ -2635,8 +2638,6 @@ async function openRoomChat(roomCodeValue, explicitIdentity = null) {
 
     renderParticipantsLists();
     updateRoomConnectionUI("connecting");
-    const activeInput = getActiveComposerInput();
-    if (activeInput) activeInput.focus();
     connectToRoomSocket(roomCodeValue, identity);
 }
 
@@ -3017,9 +3018,6 @@ function openDirectMessageChat({
             }
         }
     });
-
-    const activeInput = getActiveComposerInput();
-    if (activeInput) activeInput.focus();
 }
 
 // Clickable DM Peer Header & Info Button in Workspace
