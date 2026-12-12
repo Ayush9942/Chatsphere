@@ -3051,6 +3051,11 @@ body.workspace-active {
     max-width: 260px;
 }
 
+.settings-dev-link {
+    width: 100%;
+    text-decoration: none;
+}
+
 /* ==========================================================================
    Reduced Motion Compliance
    ========================================================================== */
