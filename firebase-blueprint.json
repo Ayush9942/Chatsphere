@@ -1,0 +1,308 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account record owned strictly by the authenticated user (PII isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "authMethod": {
+          "type": "string",
+          "enum": ["google", "password"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "usernameLower", "displayName", "authMethod", "createdAt", "updatedAt"]
+    },
+    "UsernameDirectoryEntry": {
+      "title": "UsernameDirectoryEntry",
+      "description": "Public non-PII username reservation and live online presence record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "discoverable": {
+          "type": "boolean"
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "usernameLower", "displayName", "isOnline", "discoverable", "lastSeen", "createdAt"]
+    },
+    "SavedRoom": {
+      "title": "SavedRoom",
+      "description": "Private saved room history metadata for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomCode", "ownerId", "lastMessageText", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "SavedRoomMessage": {
+      "title": "SavedRoomMessage",
+      "description": "Individual message archived inside a signed-in user's personal room history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUsername": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "isSelf": {
+          "type": "boolean"
+        },
+        "isGuest": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "senderUsername", "isSelf", "isGuest", "text", "createdAt"]
+    },
+    "DirectConversation": {
+      "title": "DirectConversation",
+      "description": "1-to-1 direct message thread shared strictly between two registered users.",
+      "type": "object",
+      "properties": {
+        "dmId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array",
+          "description": "Strictly 2 participant UIDs."
+        },
+        "participantA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usernameA": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "usernameB": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lastMessageSenderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastMessageStatus": {
+          "type": "string",
+          "enum": ["", "delivered", "seen"]
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "dmId",
+        "participants",
+        "participantA",
+        "participantB",
+        "usernameA",
+        "usernameB",
+        "lastMessageText",
+        "lastMessageSenderId",
+        "lastMessageStatus",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Direct message inside a 1-to-1 conversation with delivered and seen receipts.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["delivered", "seen"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "seenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "senderUsername", "text", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner-only private user account document containing PII."
+    },
+    "/users/{userId}/savedRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/SavedRoom" },
+      "description": "Owner-only list of saved multi-user room histories for signed-in users."
+    },
+    "/users/{userId}/savedRooms/{roomCode}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SavedRoomMessage" },
+      "description": "Owner-only archived messages for a signed-in user's room history."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameDirectoryEntry" },
+      "description": "Public non-PII username registry used for uniqueness checks, DM search, and online presence."
+    },
+    "/dms/{dmId}": {
+      "schema": { "$ref": "#/entities/DirectConversation" },
+      "description": "1-to-1 DM conversation thread metadata restricted to its two participants."
+    },
+    "/dms/{dmId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Messages inside a 1-to-1 DM thread with single-tick delivered and double-tick seen receipts."
+    }
+  }
+}

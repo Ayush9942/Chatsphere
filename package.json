@@ -2,14 +2,19 @@
   "name": "chatsphere",
   "version": "1.0.0",
   "private": true,
-  "description": "Real-time two-person browser chat",
+  "type": "module",
+  "description": "Real-time multi-user room chat and direct messaging",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check script.js",
-    "lint": "node --check server.js && node --check script.js"
+    "build": "node --check server.js && node --check firebase-client.js && node --check script.js",
+    "lint": "node --check server.js && node --check firebase-client.js && node --check script.js && npx eslint firestore.rules"
   },
   "dependencies": {
     "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
   }
 }

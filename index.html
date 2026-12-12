@@ -6,9 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <title>ChatSphere</title>
-    <meta name="description" content="Real-time two-person browser chat with room codes.">
+    <meta name="description" content="Real-time multi-user room chat and direct messaging with optional accounts.">
     <meta property="og:title" content="ChatSphere">
-    <meta property="og:description" content="Real-time two-person browser chat with room codes.">
+    <meta property="og:description" content="Real-time multi-user room chat and direct messaging with optional accounts.">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
 
 <body>
 
-    <!-- Ambient Material 3 Tonal Backdrop -->
+    <!-- Ambient Neutral Monochrome Backdrop -->
     <div class="ambient-canvas" aria-hidden="true">
         <div class="ambient-orb orb-teal"></div>
         <div class="ambient-orb orb-azure"></div>
@@ -27,13 +27,13 @@
     </div>
 
     <!-- =========================
-         CONNECTION SCREEN
+         CONNECTION & HOME SCREEN
     ========================== -->
     <main class="app-shell" id="connectionScreen">
 
         <div class="glass-stage">
 
-            <!-- Top utility bar inside the glass stage -->
+            <!-- Top Utility Bar -->
             <header class="stage-topbar">
                 <div class="brand-lockup">
                     <div class="brand-icon-frame">
@@ -42,26 +42,49 @@
                     <span class="brand-wordmark">ChatSphere</span>
                 </div>
 
-                <button
-                    type="button"
-                    class="icon-btn theme-toggle"
-                    id="themeToggleHome"
-                    aria-label="Toggle dark theme"
-                    title="Switch appearance"
-                >
-                    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="4"></circle>
-                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-                    </svg>
-                    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                    </svg>
-                </button>
+                <div class="topbar-actions">
+                    <!-- Guest Auth CTA -->
+                    <button type="button" id="openAuthModal" class="m3-btn-topbar">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                            <polyline points="10 17 15 12 10 7"></polyline>
+                            <line x1="15" y1="12" x2="3" y2="12"></line>
+                        </svg>
+                        <span>Sign In</span>
+                    </button>
+
+                    <!-- Signed-in Identity Summary -->
+                    <div id="topbarUserArea" class="topbar-user hidden">
+                        <span class="topbar-user-identity">
+                            <span class="status-dot connected" aria-hidden="true"></span>
+                            <span id="topbarUsername" class="topbar-username">@user</span>
+                        </span>
+                        <button type="button" id="signOutBtn" class="m3-btn-topbar-ghost">
+                            Sign out
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="icon-btn theme-toggle"
+                        id="themeToggleHome"
+                        aria-label="Switch to light theme"
+                        title="Switch appearance"
+                    >
+                        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                        </svg>
+                        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </button>
+                </div>
             </header>
 
             <div class="connection-grid">
 
-                <!-- Left Column: Brand & Value Proposition -->
+                <!-- Left Column: Brand Overview & Saved Room History (Signed-In) -->
                 <section class="welcome-panel">
                     <div class="hero-emblem">
                         <img
@@ -72,7 +95,7 @@
                         >
                     </div>
 
-                    <h1 class="hero-title">Private two-person chat, without accounts.</h1>
+                    <h1 class="hero-title">Private rooms and direct messages, on your terms.</h1>
 
                     <p class="tagline">
                         Connect <span aria-hidden="true">·</span> Message <span aria-hidden="true">·</span> Share
@@ -82,105 +105,216 @@
                         <li class="feature-item">
                             <span class="feature-icon" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="feature-title">Rooms for up to 20 people</p>
+                                <p class="feature-desc">Create a room code, see who is speaking, and get live delivered and seen ticks.</p>
+                            </div>
+                        </li>
+                        <li class="feature-item">
+                            <span class="feature-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                            </span>
+                            <div>
+                                <p class="feature-title">Optional accounts & direct messages</p>
+                                <p class="feature-desc">Sign in with Google or a username to save chats, search people, and see who is online.</p>
+                            </div>
+                        </li>
+                        <li class="feature-item">
+                            <span class="feature-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                                 </svg>
                             </span>
                             <div>
-                                <p class="feature-title">Instant room codes</p>
-                                <p class="feature-desc">Generate a 6-character code and share it directly with one person.</p>
-                            </div>
-                        </li>
-                        <li class="feature-item">
-                            <span class="feature-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-                                </svg>
-                            </span>
-                            <div>
-                                <p class="feature-title">Real-time delivery</p>
-                                <p class="feature-desc">Live WebSocket relay keeps messages synchronized across browsers.</p>
-                            </div>
-                        </li>
-                        <li class="feature-item">
-                            <span class="feature-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                                </svg>
-                            </span>
-                            <div>
-                                <p class="feature-title">Zero sign-up required</p>
-                                <p class="feature-desc">Open a room in seconds from desktop or mobile with nothing to install.</p>
+                                <p class="feature-title">Zero-trace guest mode</p>
+                                <p class="feature-desc">Chat without signing in using a temporary guest name that disappears as soon as you leave.</p>
                             </div>
                         </li>
                     </ul>
+
+                    <!-- Saved Rooms (Visible ONLY when signed in and user has room history) -->
+                    <div id="savedRoomsBlock" class="saved-rooms-block hidden">
+                        <p class="rail-label">Your saved rooms</p>
+                        <div id="savedRoomsList" class="saved-rooms-list"></div>
+                    </div>
                 </section>
 
-                <!-- Right Column: Room Actions -->
-                <section class="connection-panel" aria-labelledby="startConnectionHeading">
-                    <div class="panel-header">
-                        <h2 id="startConnectionHeading">Start a conversation</h2>
-                        <p class="panel-subtitle">Create a private room or join with an existing code.</p>
+                <!-- Right Column: Rooms & Direct Messages Hub -->
+                <section class="connection-panel" aria-label="Rooms and Direct Messages">
+
+                    <!-- Mode Switcher (Interactive Segmented Control) -->
+                    <div class="segmented-control" role="tablist" aria-label="Chat mode">
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tabRooms"
+                            class="segment-btn active"
+                            aria-selected="true"
+                            aria-controls="roomsPanel"
+                        >
+                            Rooms
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="tabDms"
+                            class="segment-btn"
+                            aria-selected="false"
+                            aria-controls="dmsPanel"
+                        >
+                            Direct Messages
+                        </button>
                     </div>
 
-                    <!-- Create Room Flow -->
-                    <div class="action-block">
-                        <button type="button" id="createRoom" class="m3-btn m3-btn-primary">
-                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M12 5v14M5 12h14"></path>
-                            </svg>
-                            <span>Create Room</span>
-                        </button>
+                    <!-- TAB 1: ROOMS PANEL -->
+                    <div id="roomsPanel" class="tab-panel" role="tabpanel" aria-labelledby="tabRooms">
+                        <div class="panel-header">
+                            <h2>Join or create a room</h2>
+                            <p class="panel-subtitle">Up to 20 people per room · Real-time WebSocket relay</p>
+                        </div>
 
-                        <div id="roomContainer" class="room-container" aria-live="polite">
-                            <p class="field-label">Your room code</p>
+                        <!-- Identity Selection for Rooms -->
+                        <div id="guestIdentityBlock" class="action-block identity-block">
+                            <label for="guestUsername" class="field-label">Your temporary guest username</label>
+                            <input
+                                type="text"
+                                id="guestUsername"
+                                class="m3-input"
+                                placeholder="Choose a temporary name (e.g. nova_42)"
+                                maxlength="20"
+                                autocomplete="off"
+                                spellcheck="false"
+                            >
+                            <p id="guestUsernameHint" class="field-hint">
+                                Must not match a registered account. No guest data is saved.
+                            </p>
+                            <p id="guestUsernameError" class="inline-error" role="alert" aria-live="polite"></p>
+                        </div>
 
-                            <div class="room-code-box">
-                                <span id="generatedCode" class="code-text">ABC123</span>
+                        <div id="signedInRoomNote" class="signed-in-banner hidden">
+                            <div>
+                                <p class="signed-in-title">Joining as <strong id="signedInRoomHandle">@user</strong></p>
+                                <p class="signed-in-sub">Your room messages are archived privately to your account.</p>
+                            </div>
+                        </div>
 
-                                <button type="button" id="copyCode" class="m3-btn m3-btn-tonal-sm">
-                                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        <!-- Create Room Flow -->
+                        <div class="action-block">
+                            <button type="button" id="createRoom" class="m3-btn m3-btn-primary">
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14"></path>
+                                </svg>
+                                <span>Create Room</span>
+                            </button>
+
+                            <div id="roomContainer" class="room-container" aria-live="polite">
+                                <p class="field-label">Your room code</p>
+
+                                <div class="room-code-box">
+                                    <span id="generatedCode" class="code-text">ABC123</span>
+
+                                    <button type="button" id="copyCode" class="m3-btn m3-btn-tonal-sm">
+                                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                        </svg>
+                                        <span id="copyCodeLabel">Copy</span>
+                                    </button>
+                                </div>
+
+                                <button type="button" id="enterRoom" class="m3-btn m3-btn-secondary enter-button">
+                                    <span>Enter Chat</span>
+                                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 12h14M13 5l7 7-7 7"></path>
                                     </svg>
-                                    <span id="copyCodeLabel">Copy</span>
                                 </button>
                             </div>
-
-                            <button type="button" id="enterRoom" class="m3-btn m3-btn-secondary enter-button">
-                                <span>Enter Chat</span>
-                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M5 12h14M13 5l7 7-7 7"></path>
-                                </svg>
-                            </button>
                         </div>
-                    </div>
 
-                    <div class="divider" role="separator">
-                        <span>or join existing</span>
-                    </div>
+                        <div class="divider" role="separator">
+                            <span>or join existing</span>
+                        </div>
 
-                    <!-- Join Room Flow -->
-                    <div class="action-block">
-                        <label for="roomCode" class="field-label">Room code</label>
-                        <div class="input-wrapper">
+                        <!-- Join Room Flow -->
+                        <div class="action-block">
+                            <label for="roomCode" class="field-label">Room code</label>
                             <input
                                 type="text"
                                 id="roomCode"
                                 class="m3-input code-input"
-                                placeholder="Enter 6-character code"
+                                placeholder="Enter room code"
                                 maxlength="12"
                                 autocomplete="off"
                                 spellcheck="false"
                             >
-                        </div>
-                        <p id="joinError" class="inline-error" role="alert" aria-live="polite"></p>
+                            <p id="joinError" class="inline-error" role="alert" aria-live="polite"></p>
 
-                        <button type="button" id="joinRoom" class="m3-btn m3-btn-tonal">
-                            <span>Join Room</span>
-                        </button>
+                            <button type="button" id="joinRoom" class="m3-btn m3-btn-tonal">
+                                <span>Join Room</span>
+                            </button>
+                        </div>
                     </div>
+
+                    <!-- TAB 2: DIRECT MESSAGES PANEL -->
+                    <div id="dmsPanel" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabDms">
+
+                        <!-- Guest Gate for DMs -->
+                        <div id="dmGuestPrompt" class="dm-guest-prompt">
+                            <div class="panel-header">
+                                <h2>Direct Messages</h2>
+                                <p class="panel-subtitle">Sign in optionally with Google or a unique username and password to search people, start private DMs, see who is online, and keep your chat history.</p>
+                            </div>
+
+                            <button type="button" id="dmSignInCta" class="m3-btn m3-btn-primary">
+                                <span>Sign In or Create Account</span>
+                            </button>
+                        </div>
+
+                        <!-- Authenticated DM Hub -->
+                        <div id="dmAuthContent" class="hidden">
+                            <div class="panel-header">
+                                <h2>Direct Messages</h2>
+                                <p class="panel-subtitle">Search any registered username to start chatting.</p>
+                            </div>
+
+                            <!-- Username Search -->
+                            <div class="dm-search-row">
+                                <input
+                                    type="search"
+                                    id="dmSearchInput"
+                                    class="m3-input"
+                                    placeholder="Search @username..."
+                                    maxlength="24"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    aria-label="Search username"
+                                >
+                                <button type="button" id="dmSearchBtn" class="m3-btn m3-btn-tonal-sm dm-search-btn">
+                                    Search
+                                </button>
+                            </div>
+
+                            <div id="dmSearchResults" class="dm-results-list hidden" aria-live="polite"></div>
+
+                            <div class="divider" role="separator">
+                                <span>recent conversations</span>
+                            </div>
+
+                            <div id="dmInboxList" class="dm-inbox-list" aria-live="polite">
+                                <p class="empty-hint">No direct messages yet. Search a username above to begin.</p>
+                            </div>
+                        </div>
+                    </div>
+
                 </section>
 
             </div>
@@ -189,14 +323,14 @@
 
 
     <!-- =========================
-         CHAT SCREEN
+         UNIFIED CHAT SCREEN (ROOMS + DMs)
     ========================== -->
-    <main class="chat-shell" id="chatScreen" aria-label="Chat room">
+    <main class="chat-shell" id="chatScreen" aria-label="Chat conversation">
 
         <div class="chat-glass-frame">
 
-            <!-- Desktop Side Rail (Room Details) -->
-            <aside class="chat-rail" aria-label="Room details">
+            <!-- Desktop Left Side Rail -->
+            <aside class="chat-rail" aria-label="Conversation details">
                 <div class="rail-brand">
                     <div class="brand-icon-frame small">
                         <img src="logo.png" alt="ChatSphere" class="brand-icon" referrerpolicy="no-referrer">
@@ -204,29 +338,59 @@
                     <span class="brand-wordmark">ChatSphere</span>
                 </div>
 
-                <div class="rail-section">
-                    <p class="rail-label">Active room</p>
-                    <div class="rail-code-row">
-                        <span id="railRoomCode" class="rail-code">------</span>
-                        <button type="button" id="railCopyCode" class="icon-btn-sm" aria-label="Copy room code" title="Copy room code">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                            </svg>
-                        </button>
+                <!-- Room Mode Rail Content -->
+                <div id="railRoomMode">
+                    <div class="rail-section">
+                        <p class="rail-label">Active room</p>
+                        <div class="rail-code-row">
+                            <span id="railRoomCode" class="rail-code">------</span>
+                            <button type="button" id="railCopyCode" class="icon-btn-sm" aria-label="Copy room code" title="Copy room code">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="rail-hint" id="railCapacityText">1 / 20 in room</p>
                     </div>
-                    <p class="rail-hint">Share this code with the person you want to message.</p>
+
+                    <div class="rail-divider"></div>
+
+                    <div class="rail-section">
+                        <p class="rail-label">Connection</p>
+                        <div class="rail-status-line" id="railConnectionStatus">
+                            <span class="status-dot connecting" aria-hidden="true"></span>
+                            <span class="status-text">Connecting</span>
+                        </div>
+                        <p class="rail-meta" id="sessionMessageCount">0 messages this session</p>
+                    </div>
+
+                    <div class="rail-divider"></div>
+
+                    <div class="rail-section rail-participants-section">
+                        <p class="rail-label">People in room</p>
+                        <ul id="railParticipantsList" class="participants-list"></ul>
+                    </div>
                 </div>
 
-                <div class="rail-divider"></div>
-
-                <div class="rail-section">
-                    <p class="rail-label">Connection</p>
-                    <div class="rail-status-line" id="railConnectionStatus">
-                        <span class="status-dot connecting" aria-hidden="true"></span>
-                        <span class="status-text">Connecting</span>
+                <!-- DM Mode Rail Content -->
+                <div id="railDmMode" class="hidden">
+                    <div class="rail-section">
+                        <p class="rail-label">Direct message</p>
+                        <p id="railDmUsername" class="rail-dm-handle">@username</p>
+                        <p id="railDmDisplayName" class="rail-hint">Registered account</p>
                     </div>
-                    <p class="rail-meta" id="sessionMessageCount">0 messages this session</p>
+
+                    <div class="rail-divider"></div>
+
+                    <div class="rail-section">
+                        <p class="rail-label">Presence</p>
+                        <div class="rail-status-line" id="railDmPresence">
+                            <span class="status-dot disconnected" aria-hidden="true"></span>
+                            <span class="status-text">Offline</span>
+                        </div>
+                        <p class="rail-meta">Stored in your account · Live ticks</p>
+                    </div>
                 </div>
 
                 <div class="rail-footer">
@@ -240,10 +404,10 @@
                         <span>Reconnect</span>
                     </button>
                     <button type="button" id="railClearChat" class="m3-btn m3-btn-ghost">
-                        <span>Clear messages</span>
+                        <span>Clear view</span>
                     </button>
                     <button type="button" id="railLeaveBtn" class="m3-btn m3-btn-danger-ghost">
-                        <span>Leave room</span>
+                        <span id="railLeaveLabel">Leave room</span>
                     </button>
                 </div>
             </aside>
@@ -253,7 +417,7 @@
 
                 <!-- HEADER -->
                 <header class="chat-header">
-                    <button type="button" id="backButton" class="icon-btn back-button" aria-label="Leave room">
+                    <button type="button" id="backButton" class="icon-btn back-button" aria-label="Back to home">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M19 12H5M12 19l-7-7 7-7"></path>
                         </svg>
@@ -272,7 +436,7 @@
                             type="button"
                             class="icon-btn theme-toggle"
                             id="themeToggleChat"
-                            aria-label="Toggle dark theme"
+                            aria-label="Switch to light theme"
                             title="Switch appearance"
                         >
                             <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -284,7 +448,7 @@
                             </svg>
                         </button>
 
-                        <button type="button" id="roomInfoButton" class="icon-btn room-info-button" aria-label="Room information" aria-haspopup="dialog">
+                        <button type="button" id="roomInfoButton" class="icon-btn room-info-button" aria-label="Chat details" aria-haspopup="dialog">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <circle cx="12" cy="12" r="10"></circle>
                                 <path d="M12 16v-4M12 8h.01"></path>
@@ -313,6 +477,7 @@
                             id="messageInput"
                             class="composer-input"
                             placeholder="Write a message..."
+                            maxlength="2000"
                             autocomplete="off"
                             aria-label="Message text"
                         >
@@ -337,7 +502,137 @@
     </main>
 
     <!-- =========================
-         ROOM INFO SHEET / DIALOG
+         SIGN-IN / ACCOUNT MODAL
+    ========================== -->
+    <div id="authOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet auth-sheet" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="authModalTitle">Sign in to ChatSphere</h3>
+                <button type="button" id="closeAuthModal" class="icon-btn-sm" aria-label="Close sign in dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Step 1: Google OR Username + Password -->
+            <div id="authMainStep">
+                <p class="auth-intro">
+                    Sign in to save your chats, search people by username, send direct messages, and display your online presence.
+                </p>
+
+                <button type="button" id="googleSignInBtn" class="m3-btn m3-btn-primary">
+                    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="currentColor" d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.48-1.69 4.34-5.27 4.34-3.17 0-5.76-2.63-5.76-5.86s2.59-5.86 5.76-5.86c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.18 14.69 3.3 12.17 3.3 7.22 3.3 3.2 7.32 3.2 12.26s4.02 8.96 8.97 8.96c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.15-1.35z"/>
+                    </svg>
+                    <span>Continue with Google (Gmail)</span>
+                </button>
+
+                <div class="divider" role="separator">
+                    <span>or username & password</span>
+                </div>
+
+                <div class="segmented-control compact" role="tablist" aria-label="Account mode">
+                    <button type="button" role="tab" id="authModeSignIn" class="segment-btn active" aria-selected="true">Sign In</button>
+                    <button type="button" role="tab" id="authModeSignUp" class="segment-btn" aria-selected="false">Create Account</button>
+                </div>
+
+                <form id="usernamePasswordForm" class="auth-form" novalidate>
+                    <div class="form-field">
+                        <label for="authUsername" class="field-label">Unique username</label>
+                        <input
+                            type="text"
+                            id="authUsername"
+                            class="m3-input"
+                            placeholder="e.g. ayush_r"
+                            maxlength="20"
+                            autocomplete="username"
+                            spellcheck="false"
+                            required
+                        >
+                    </div>
+
+                    <div id="authDisplayNameField" class="form-field hidden">
+                        <label for="authDisplayName" class="field-label">Display name (optional)</label>
+                        <input
+                            type="text"
+                            id="authDisplayName"
+                            class="m3-input"
+                            placeholder="How others see you"
+                            maxlength="40"
+                            autocomplete="name"
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="authPassword" class="field-label">Password</label>
+                        <input
+                            type="password"
+                            id="authPassword"
+                            class="m3-input"
+                            placeholder="At least 6 characters"
+                            minlength="6"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <p id="authFormError" class="inline-error" role="alert" aria-live="polite"></p>
+                    <p id="authConsoleHelp" class="auth-help hidden"></p>
+
+                    <button type="submit" id="authSubmitBtn" class="m3-btn m3-btn-tonal">
+                        <span id="authSubmitLabel">Sign in with Username</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Step 2: Choose Unique Username after first-time Google Sign-In -->
+            <div id="usernameSetupStep" class="hidden">
+                <p class="auth-intro">
+                    Pick a unique username so people can find you in Direct Messages. Registered usernames are reserved exclusively for your account.
+                </p>
+
+                <form id="usernameSetupForm" class="auth-form" novalidate>
+                    <div class="form-field">
+                        <label for="setupUsernameInput" class="field-label">Unique username</label>
+                        <input
+                            type="text"
+                            id="setupUsernameInput"
+                            class="m3-input"
+                            placeholder="3–20 letters, numbers, or _"
+                            maxlength="20"
+                            autocomplete="off"
+                            spellcheck="false"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="setupDisplayNameInput" class="field-label">Display name</label>
+                        <input
+                            type="text"
+                            id="setupDisplayNameInput"
+                            class="m3-input"
+                            placeholder="Your name"
+                            maxlength="40"
+                            required
+                        >
+                    </div>
+
+                    <p id="setupUsernameError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                    <button type="submit" id="setupUsernameSubmit" class="m3-btn m3-btn-primary">
+                        <span>Save Username & Continue</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         ROOM / CHAT INFO SHEET
     ========================== -->
     <div id="roomInfoOverlay" class="sheet-overlay" aria-hidden="true">
         <div class="glass-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -345,7 +640,7 @@
 
             <div class="sheet-header">
                 <h3 id="sheetTitle">Room details</h3>
-                <button type="button" id="closeRoomInfo" class="icon-btn-sm" aria-label="Close room details">
+                <button type="button" id="closeRoomInfo" class="icon-btn-sm" aria-label="Close details">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M18 6L6 18M6 6l12 12"></path>
                     </svg>
@@ -353,7 +648,7 @@
             </div>
 
             <div class="sheet-body">
-                <div class="sheet-block">
+                <div id="sheetRoomCodeBlock" class="sheet-block">
                     <p class="rail-label">Room code</p>
                     <div class="room-code-box">
                         <span id="sheetRoomCode" class="code-text">------</span>
@@ -368,9 +663,19 @@
                     <span id="sheetConnectionStatus" class="sheet-status-value">Connecting</span>
                 </div>
 
+                <div id="sheetCapacityRow" class="sheet-meta-row">
+                    <span>Capacity</span>
+                    <span id="sheetCapacityValue" class="tabular-nums">1 / 20</span>
+                </div>
+
                 <div class="sheet-meta-row">
                     <span>Messages</span>
                     <span id="sheetMessageCount" class="tabular-nums">0</span>
+                </div>
+
+                <div id="sheetParticipantsBlock" class="sheet-participants">
+                    <p class="rail-label">People in room</p>
+                    <ul id="sheetParticipantsList" class="participants-list"></ul>
                 </div>
             </div>
 
@@ -379,10 +684,10 @@
                     <span>Reconnect</span>
                 </button>
                 <button type="button" id="sheetClearChat" class="m3-btn m3-btn-ghost">
-                    <span>Clear messages</span>
+                    <span>Clear view</span>
                 </button>
                 <button type="button" id="sheetLeaveRoom" class="m3-btn m3-btn-danger-ghost">
-                    <span>Leave room</span>
+                    <span id="sheetLeaveLabel">Leave room</span>
                 </button>
             </div>
         </div>
@@ -391,7 +696,7 @@
     <!-- Material 3 Glass Snackbar -->
     <div id="snackbar" class="snackbar" role="status" aria-live="polite" aria-atomic="true"></div>
 
-    <script src="script.js"></script>
+    <script type="module" src="script.js"></script>
 
 </body>
 

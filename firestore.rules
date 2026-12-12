@@ -1,0 +1,417 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Google users must have verified email; username+password accounts use Firebase password provider.
+    function isAuthenticatedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'password'
+      );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticatedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 20 && name.matches('^[a-zA-Z0-9_]+$');
+    }
+
+    function isValidUsernameLower(name) {
+      return name is string && name.size() >= 3 && name.size() <= 20 && name.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 12 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'usernameLower', 'displayName', 'authMethod', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'usernameLower', 'displayName', 'email', 'authMethod', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && isValidUsernameLower(data.usernameLower)
+        && data.username.lower() == data.usernameLower
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && data.authMethod is string
+        && data.authMethod in ['google', 'password']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameEntry(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'username', 'usernameLower', 'displayName', 'isOnline', 'discoverable', 'lastSeen', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'usernameLower', 'displayName', 'isOnline', 'discoverable', 'lastSeen', 'createdAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && isValidUsernameLower(data.usernameLower)
+        && data.usernameLower == usernameLower
+        && data.username.lower() == data.usernameLower
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.isOnline is bool
+        && data.discoverable is bool
+        && data.lastSeen is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedRoom(data, userId, roomCode) {
+      return data.keys().hasAll(['roomCode', 'ownerId', 'lastMessageText', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomCode', 'ownerId', 'lastMessageText', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && isValidRoomCode(data.roomCode)
+        && data.roomCode == roomCode
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.lastMessageText is string
+        && data.lastMessageText.size() <= 200
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedRoomMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'senderUsername', 'isSelf', 'isGuest', 'text', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'senderUsername', 'isSelf', 'isGuest', 'text', 'createdAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.senderUsername is string
+        && data.senderUsername.size() >= 1
+        && data.senderUsername.size() <= 24
+        && data.isSelf is bool
+        && data.isGuest is bool
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDm(data, dmId) {
+      return data.keys().hasAll([
+          'dmId', 'participants', 'participantA', 'participantB',
+          'usernameA', 'usernameB', 'lastMessageText',
+          'lastMessageSenderId', 'lastMessageStatus', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dmId', 'participants', 'participantA', 'participantB',
+          'usernameA', 'usernameB', 'lastMessageText',
+          'lastMessageSenderId', 'lastMessageStatus', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.dmId)
+        && data.dmId == dmId
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string
+        && data.participants[1] is string
+        && isValidId(data.participantA)
+        && isValidId(data.participantB)
+        && data.participantA < data.participantB
+        && data.dmId == data.participantA + '_' + data.participantB
+        && data.participants[0] == data.participantA
+        && data.participants[1] == data.participantB
+        && isValidUsername(data.usernameA)
+        && isValidUsername(data.usernameB)
+        && data.lastMessageText is string
+        && data.lastMessageText.size() <= 200
+        && data.lastMessageSenderId is string
+        && data.lastMessageSenderId.size() <= 128
+        && data.lastMessageStatus is string
+        && data.lastMessageStatus in ['', 'delivered', 'seen']
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDmMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderUsername', 'text', 'status', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'status', 'createdAt', 'seenAt'])
+        && data.senderId is string
+        && isValidId(data.senderId)
+        && isValidUsername(data.senderUsername)
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000
+        && data.status is string
+        && data.status in ['delivered', 'seen']
+        && data.createdAt is timestamp
+        && (!('seenAt' in data) || data.seenAt is timestamp);
+    }
+
+    function isDmParticipant(dmId) {
+      return exists(/databases/$(database)/documents/dms/$(dmId))
+        && request.auth.uid in get(/databases/$(database)/documents/dms/$(dmId)).data.participants;
+    }
+
+    // =========================================================================
+    // Collection: /users/{userId} (PII-Isolated Private Account Profile)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
+        && getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower)).data.uid == userId;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().usernameLower == existing().usernameLower
+        && incoming().authMethod == existing().authMethod
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: /users/{userId}/savedRooms/{roomCode}
+      match /savedRooms/{roomCode} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidRoomCode(roomCode);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidRoomCode(roomCode)
+          && isValidSavedRoom(incoming(), userId, roomCode)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().lastMessageAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidRoomCode(roomCode)
+          && isValidSavedRoom(incoming(), userId, roomCode)
+          && incoming().roomCode == existing().roomCode
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().lastMessageAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidRoomCode(roomCode);
+
+        // Subcollection: /users/{userId}/savedRooms/{roomCode}/messages/{messageId}
+        match /messages/{messageId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidRoomCode(roomCode)
+            && isValidId(messageId)
+            && exists(/databases/$(database)/documents/users/$(userId)/savedRooms/$(roomCode))
+            && get(/databases/$(database)/documents/users/$(userId)/savedRooms/$(roomCode)).data.ownerId == request.auth.uid;
+
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidRoomCode(roomCode)
+            && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidRoomCode(roomCode)
+            && isValidId(messageId)
+            && isValidSavedRoomMessage(incoming(), userId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/savedRooms/$(roomCode));
+
+          allow update: if false;
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidRoomCode(roomCode)
+            && isValidId(messageId)
+            && existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+
+    // =========================================================================
+    // Collection: /usernames/{usernameLower} (Public Non-PII Registry & Presence)
+    // =========================================================================
+    match /usernames/{usernameLower} {
+      // Single-doc get allowed for signed-in users (DM lookup) and guests (username collision check).
+      allow get: if isValidUsernameLower(usernameLower);
+
+      // List strictly gated by authentication and explicit discoverable flag.
+      allow list: if isAuthenticatedUser() && existing().discoverable == true;
+
+      allow create: if isAuthenticatedUser()
+        && isValidUsernameLower(usernameLower)
+        && isValidUsernameEntry(incoming(), usernameLower)
+        && incoming().createdAt == request.time
+        && incoming().lastSeen == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower == usernameLower;
+
+      allow update: if isAuthenticatedUser()
+        && isValidUsernameLower(usernameLower)
+        && existing().uid == request.auth.uid
+        && isValidUsernameEntry(incoming(), usernameLower)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().usernameLower == existing().usernameLower
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastSeen == request.time
+        && (
+          // Action: Update live presence
+          incoming().diff(existing()).affectedKeys().hasOnly(['isOnline', 'lastSeen']) ||
+          // Action: Update display name or discoverability
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'discoverable', 'lastSeen'])
+        );
+
+      allow delete: if isAuthenticatedUser()
+        && isValidUsernameLower(usernameLower)
+        && existing().uid == request.auth.uid;
+    }
+
+    // =========================================================================
+    // Collection: /dms/{dmId} (1-to-1 Direct Message Threads)
+    // =========================================================================
+    match /dms/{dmId} {
+      allow get: if isAuthenticatedUser()
+        && isValidId(dmId)
+        && request.auth.uid in existing().participants;
+
+      allow list: if isAuthenticatedUser()
+        && request.auth.uid in existing().participants;
+
+      allow create: if isAuthenticatedUser()
+        && isValidId(dmId)
+        && isValidDm(incoming(), dmId)
+        && request.auth.uid in incoming().participants
+        && incoming().lastMessageText == ''
+        && incoming().lastMessageSenderId == ''
+        && incoming().lastMessageStatus == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastMessageAt == request.time
+        && exists(/databases/$(database)/documents/usernames/$(incoming().usernameA.lower()))
+        && get(/databases/$(database)/documents/usernames/$(incoming().usernameA.lower())).data.uid == incoming().participantA
+        && exists(/databases/$(database)/documents/usernames/$(incoming().usernameB.lower()))
+        && get(/databases/$(database)/documents/usernames/$(incoming().usernameB.lower())).data.uid == incoming().participantB;
+
+      allow update: if isAuthenticatedUser()
+        && isValidId(dmId)
+        && request.auth.uid in existing().participants
+        && isValidDm(incoming(), dmId)
+        && incoming().dmId == existing().dmId
+        && incoming().participants == existing().participants
+        && incoming().participantA == existing().participantA
+        && incoming().participantB == existing().participantB
+        && incoming().usernameA == existing().usernameA
+        && incoming().usernameB == existing().usernameB
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Record latest sent message preview
+          (
+            incoming().lastMessageSenderId == request.auth.uid
+            && incoming().lastMessageStatus == 'delivered'
+            && incoming().lastMessageAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderId', 'lastMessageStatus', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action: Recipient marks latest message as seen
+          (
+            existing().lastMessageSenderId != request.auth.uid
+            && existing().lastMessageStatus == 'delivered'
+            && incoming().lastMessageStatus == 'seen'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Subcollection: /dms/{dmId}/messages/{messageId}
+      match /messages/{messageId} {
+        allow get: if isAuthenticatedUser()
+          && isValidId(dmId)
+          && isValidId(messageId)
+          && isDmParticipant(dmId);
+
+        allow list: if isAuthenticatedUser()
+          && isValidId(dmId)
+          && isDmParticipant(dmId);
+
+        allow create: if isAuthenticatedUser()
+          && isValidId(dmId)
+          && isValidId(messageId)
+          && isValidDmMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().status == 'delivered'
+          && !('seenAt' in incoming())
+          && incoming().createdAt == request.time
+          && isDmParticipant(dmId);
+
+        allow update: if isAuthenticatedUser()
+          && isValidId(dmId)
+          && isValidId(messageId)
+          && isValidDmMessage(incoming())
+          && request.auth.uid != existing().senderId
+          && existing().status == 'delivered'
+          && incoming().status == 'seen'
+          && incoming().senderId == existing().senderId
+          && incoming().senderUsername == existing().senderUsername
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && incoming().seenAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'seenAt'])
+          && isDmParticipant(dmId);
+
+        allow delete: if isAuthenticatedUser()
+          && isValidId(dmId)
+          && isValidId(messageId)
+          && existing().senderId == request.auth.uid
+          && isDmParticipant(dmId);
+      }
+    }
+  }
+}

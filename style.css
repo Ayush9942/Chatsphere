@@ -1273,6 +1273,476 @@ html.light .theme-toggle .icon-moon {
 }
 
 /* ==========================================================================
+   Topbar Auth Controls, Segmented Tabs & Identity Blocks
+   ========================================================================== */
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.m3-btn-topbar {
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: var(--radius-pill);
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: transform var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard);
+}
+
+.m3-btn-topbar:hover {
+    background: var(--md-primary-hover);
+    transform: translateY(-1px);
+}
+
+.topbar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.topbar-user-identity {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+}
+
+.topbar-username {
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.m3-btn-topbar-ghost {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--md-outline);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--md-on-surface-variant);
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+}
+
+.m3-btn-topbar-ghost:hover {
+    background: var(--md-primary-container);
+    color: var(--md-on-surface);
+}
+
+/* Segmented Control (Interactive Functional Tabs) */
+.segmented-control {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 24px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-input);
+    border: 1px solid var(--md-outline);
+}
+
+.segmented-control.compact {
+    margin-bottom: 18px;
+}
+
+.segment-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+}
+
+.segment-btn:hover {
+    color: var(--md-on-surface);
+}
+
+.segment-btn.active {
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+}
+
+.tab-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.identity-block {
+    margin-bottom: 14px;
+}
+
+.field-hint {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--md-on-surface-variant);
+}
+
+.signed-in-banner {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+}
+
+.signed-in-title {
+    font-size: 14px;
+    color: var(--md-on-surface);
+}
+
+.signed-in-title strong {
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+
+.signed-in-sub {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--md-on-surface-variant);
+}
+
+/* Saved Room History (Left Column for Signed-In Users) */
+.saved-rooms-block {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px solid var(--md-divider);
+}
+
+.saved-rooms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.saved-room-row {
+    width: 100%;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-input);
+    border: 1px solid var(--md-outline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.saved-room-row:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.saved-room-code {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+}
+
+.saved-room-preview {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Direct Messages Search & Inbox
+   ========================================================================== */
+.dm-guest-prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 0;
+}
+
+.dm-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dm-search-row .m3-input {
+    min-height: 46px;
+    padding: 10px 14px;
+}
+
+.dm-search-btn {
+    min-height: 46px;
+    padding: 0 18px;
+}
+
+.dm-results-list,
+.dm-inbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dm-results-list {
+    margin-top: 14px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.dm-inbox-list {
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.dm-user-row,
+.dm-thread-row {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--md-outline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.dm-thread-row:hover,
+.dm-user-row:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.dm-row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.dm-row-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.dm-handle {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dm-presence-label {
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+}
+
+.dm-preview {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dm-preview-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dm-row-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.dm-time {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--md-on-surface-variant);
+    font-variant-numeric: tabular-nums;
+}
+
+.empty-hint {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--md-on-surface-variant);
+    padding: 8px 2px;
+}
+
+/* ==========================================================================
+   Participants List, Sender Labels & Read Receipt Ticks
+   ========================================================================== */
+.rail-dm-handle {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+}
+
+.rail-participants-section {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.participants-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+.participant-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--md-on-surface);
+}
+
+.participant-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.participant-role {
+    font-size: 11.5px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+}
+
+.sheet-participants {
+    padding-top: 12px;
+    border-top: 1px solid var(--md-divider);
+}
+
+/* Message Sender Label & Tick Receipts */
+.message-sender {
+    margin-bottom: 4px;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+}
+
+.message-meta {
+    margin-top: 4px;
+    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.message-meta .message-time {
+    margin-top: 0;
+    padding: 0;
+}
+
+.tick-icon {
+    width: 15px;
+    height: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--md-on-surface-variant);
+    opacity: 0.72;
+    flex-shrink: 0;
+}
+
+.tick-icon[data-status="seen"] {
+    color: var(--md-on-surface);
+    opacity: 1;
+}
+
+.tick-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* ==========================================================================
+   Auth Modal Form Layout
+   ========================================================================== */
+.auth-sheet {
+    max-width: 440px;
+}
+
+.auth-intro {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--md-on-surface-variant);
+    margin-bottom: 20px;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+}
+
+.auth-help {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--md-on-surface-variant);
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+}
+
+.auth-help a {
+    color: var(--md-on-surface);
+    text-decoration: underline;
+    font-weight: 600;
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 @media (max-width: 900px) {
