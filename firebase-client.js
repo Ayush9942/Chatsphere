@@ -87,15 +87,16 @@ export async function initFirebase() {
     if (app && auth && db) {
         return { app, auth, db, projectId: firebaseProjectId };
     }
-    const response = await fetch('/firebase-applet-config.json');
+    const response = await fetch('/firebase-config.json');
     if (!response.ok) {
-        throw new Error('Could not load /firebase-applet-config.json');
+        throw new Error('Could not load /firebase-config.json');
     }
     const firebaseConfig = await response.json();
     firebaseProjectId = firebaseConfig.projectId || '';
     app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    // CRITICAL: Always pass firebaseConfig.firestoreDatabaseId explicitly
-    db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    db = firebaseConfig.firestoreDatabaseId
+        ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+        : getFirestore(app);
     auth = getAuth(app);
 
     if (typeof window !== 'undefined') {

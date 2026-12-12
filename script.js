@@ -453,7 +453,25 @@ googleSignInBtn.addEventListener("click", async () => {
         }
     } catch (error) {
         const code = error && error.code ? error.code : "";
-        if (code !== "auth/popup-closed-by-user") {
+        if (code === "auth/unauthorized-domain") {
+            const host = window.location.hostname;
+            authFormError.textContent = `Domain "${host}" is not authorized for Google Sign-In yet.`;
+            const settingsUrl = `https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`;
+            authConsoleHelp.textContent = "";
+            authConsoleHelp.append(
+                "Add ",
+                Object.assign(document.createElement("strong"), { textContent: host }),
+                " under Authorized domains in ",
+                Object.assign(document.createElement("a"), {
+                    href: settingsUrl,
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                    textContent: "Firebase Console → Authentication → Settings"
+                }),
+                "."
+            );
+            authConsoleHelp.classList.remove("hidden");
+        } else if (code !== "auth/popup-closed-by-user") {
             authFormError.textContent = formatAuthErrorMessage(error);
         }
     } finally {
