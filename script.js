@@ -315,6 +315,95 @@ let snackbarTimer = null;
 let viewerCurrentEntry = null;
 let currentUserDiscoverable = true;
 
+// Lightweight public profile cache for room avatars & instant profile cards
+const PUBLIC_PROFILE_CACHE_TTL_MS = 60_000;
+const publicProfileCache = new Map(); // usernameLower -> { entry, fetchedAt }
+const publicProfileInflight = new Map(); // usernameLower -> Promise<entry|null>
+
+function getCachedPublicProfileSync(username) {
+    const clean = normalizeUsername(username).replace(/^@/, "");
+    if (!clean) return null;
+    const key = clean.toLowerCase();
+
+    if (currentUserProfile && currentUserProfile.usernameLower === key) {
+        return { ...currentUserProfile, isOnline: true };
+    }
+
+    const dmPresence = dmInboxPresenceMap.get(key);
+    if (dmPresence && dmPresence.data) {
+        return dmPresence.data;
+    }
+
+    const cached = publicProfileCache.get(key);
+    if (cached) {
+        return cached.entry;
+    }
+    return null;
+}
+
+function updateCachedPublicProfile(entry) {
+    if (!entry || !entry.username) return;
+    const key = String(entry.usernameLower || entry.username).toLowerCase();
+    publicProfileCache.set(key, { entry, fetchedAt: Date.now() });
+    syncVisibleRoomAvatarsForUser(key, entry);
+}
+
+function syncVisibleRoomAvatarsForUser(usernameLower, entry) {
+    if (!usernameLower || !entry) return;
+    const displayName = entry.displayName || entry.username;
+    const avatarNodes = document.querySelectorAll(`[data-profile-avatar="${CSS.escape(usernameLower)}"]`);
+    avatarNodes.forEach((node) => {
+        renderAvatar(node, { photoUrl: entry.photoUrl || "", name: displayName });
+    });
+
+    const senderNodes = document.querySelectorAll(`[data-profile-sender="${CSS.escape(usernameLower)}"]`);
+    senderNodes.forEach((node) => {
+        node.textContent = displayName && displayName !== entry.username
+            ? `${displayName} · @${entry.username}`
+            : `@${entry.username}`;
+    });
+}
+
+async function fetchCachedPublicProfile(username, forceFresh = false) {
+    const clean = normalizeUsername(username).replace(/^@/, "");
+    if (!clean || !isValidUsernameFormat(clean)) return null;
+    const key = clean.toLowerCase();
+
+    if (!forceFresh && currentUserProfile && currentUserProfile.usernameLower === key) {
+        return { ...currentUserProfile, isOnline: true };
+    }
+
+    const existing = publicProfileCache.get(key);
+    if (!forceFresh && existing && (Date.now() - existing.fetchedAt) < PUBLIC_PROFILE_CACHE_TTL_MS) {
+        return existing.entry;
+    }
+
+    if (!firebaseReady) return existing ? existing.entry : null;
+
+    if (!forceFresh && publicProfileInflight.has(key)) {
+        return publicProfileInflight.get(key);
+    }
+
+    const promise = getUsernameEntry(clean)
+        .then((entry) => {
+            publicProfileCache.set(key, { entry: entry || null, fetchedAt: Date.now() });
+            if (entry) {
+                syncVisibleRoomAvatarsForUser(key, entry);
+            }
+            return entry || null;
+        })
+        .catch((err) => {
+            console.warn("Could not load public profile for", clean, err);
+            return existing ? existing.entry : null;
+        })
+        .finally(() => {
+            publicProfileInflight.delete(key);
+        });
+
+    publicProfileInflight.set(key, promise);
+    return promise;
+}
+
 function extractInviteRoomCodeFromUrl() {
     try {
         const params = new URLSearchParams(window.location.search);
@@ -615,37 +704,103 @@ function appendSystemMessage(text) {
     container.scrollTop = container.scrollHeight;
 }
 
-function appendChatBubble({ id, text, direction, senderLabel, senderUsername = null, isGuestSender = false, timeDate, tickStatus }) {
+function appendChatBubble({
+    id,
+    text,
+    direction,
+    senderLabel,
+    senderUsername = null,
+    isGuestSender = false,
+    showAvatar = false,
+    timeDate,
+    tickStatus
+}) {
     const container = getActiveMessagesContainer();
     if (!container) return { row: null, tickEl: null };
 
     const row = document.createElement("div");
-    row.className = `message-row ${direction}`;
+    row.className = showAvatar ? `message-row ${direction} has-avatar` : `message-row ${direction}`;
     if (id) row.dataset.messageId = id;
 
+    const cleanUsername = senderUsername ? String(senderUsername).replace(/^@/, "").trim() : "";
+    const usernameLower = cleanUsername ? cleanUsername.toLowerCase() : "";
+    const isRegisteredSender = Boolean(cleanUsername && !isGuestSender && isValidUsernameFormat(cleanUsername));
+    const cachedProfile = isRegisteredSender ? getCachedPublicProfileSync(cleanUsername) : null;
+
+    const openSenderProfile = () => {
+        if (!cleanUsername) return;
+        if (isRegisteredSender) {
+            openUserProfileViewer(cachedProfile || cleanUsername);
+        } else {
+            openUserProfileViewer({
+                username: cleanUsername,
+                displayName: cleanUsername,
+                isGuest: true,
+                isOnline: true
+            });
+        }
+    };
+
+    if (showAvatar && cleanUsername) {
+        const avatarBtn = document.createElement("button");
+        avatarBtn.type = "button";
+        avatarBtn.className = "message-avatar-btn";
+        avatarBtn.title = isRegisteredSender
+            ? `View @${cleanUsername}'s profile`
+            : `View ${cleanUsername}'s info`;
+        avatarBtn.setAttribute("aria-label", avatarBtn.title);
+        avatarBtn.addEventListener("click", openSenderProfile);
+
+        const avatarEl = document.createElement("span");
+        avatarEl.className = "avatar avatar-sm";
+        avatarEl.setAttribute("aria-hidden", "true");
+        if (isRegisteredSender) {
+            avatarEl.dataset.profileAvatar = usernameLower;
+        }
+        renderAvatar(avatarEl, {
+            photoUrl: cachedProfile ? cachedProfile.photoUrl : "",
+            name: (cachedProfile && cachedProfile.displayName) || cleanUsername
+        });
+
+        avatarBtn.appendChild(avatarEl);
+        row.appendChild(avatarBtn);
+    }
+
+    const bodyEl = showAvatar ? document.createElement("div") : row;
+    if (showAvatar) {
+        bodyEl.className = "message-body";
+    }
+
     if (senderLabel) {
-        if (senderUsername && !isGuestSender && isValidUsernameFormat(senderUsername)) {
+        if (cleanUsername) {
             const senderBtn = document.createElement("button");
             senderBtn.type = "button";
             senderBtn.className = "message-sender clickable";
-            senderBtn.textContent = senderLabel;
-            senderBtn.title = `View @${senderUsername}'s profile`;
-            senderBtn.addEventListener("click", () => {
-                openUserProfileViewer(senderUsername);
-            });
-            row.appendChild(senderBtn);
+            if (isRegisteredSender) {
+                senderBtn.dataset.profileSender = usernameLower;
+                senderBtn.textContent = (cachedProfile && cachedProfile.displayName && cachedProfile.displayName !== cleanUsername)
+                    ? `${cachedProfile.displayName} · @${cleanUsername}`
+                    : senderLabel;
+            } else {
+                senderBtn.textContent = senderLabel;
+            }
+            senderBtn.title = isRegisteredSender
+                ? `View @${cleanUsername}'s profile`
+                : `View ${cleanUsername}'s info`;
+            senderBtn.addEventListener("click", openSenderProfile);
+            bodyEl.appendChild(senderBtn);
         } else {
             const senderEl = document.createElement("span");
             senderEl.className = "message-sender";
             senderEl.textContent = senderLabel;
-            row.appendChild(senderEl);
+            bodyEl.appendChild(senderEl);
         }
     }
 
     const bubble = document.createElement("div");
     bubble.className = `message ${direction}`;
     bubble.textContent = text;
-    row.appendChild(bubble);
+    bodyEl.appendChild(bubble);
 
     const meta = document.createElement("div");
     meta.className = "message-meta";
@@ -661,8 +816,16 @@ function appendChatBubble({ id, text, direction, senderLabel, senderUsername = n
         meta.appendChild(tickEl);
     }
 
-    row.appendChild(meta);
+    bodyEl.appendChild(meta);
+    if (showAvatar) {
+        row.appendChild(bodyEl);
+    }
     container.appendChild(row);
+
+    // Fetch public profile photo & display name asynchronously for registered room senders
+    if (showAvatar && isRegisteredSender) {
+        fetchCachedPublicProfile(cleanUsername);
+    }
 
     messageCount += 1;
     updateMessageCountDisplay();
@@ -1186,6 +1349,7 @@ if (profileForm) {
             });
 
             currentUserProfile = updated;
+            updateCachedPublicProfile({ ...updated, isOnline: true });
             renderAuthStateUI();
             renderDmInbox();
             closeSettingsModalDialog();
@@ -1210,31 +1374,36 @@ if (profileForm) {
 
 function renderViewerContent(entry) {
     if (!entry) return;
+    const isGuest = Boolean(entry.isGuest);
     const username = entry.username || "user";
     const displayName = entry.displayName || username;
-    const isSelf = Boolean(currentUserProfile && entry.uid && entry.uid === currentUserProfile.uid);
+    const isSelf = Boolean(!isGuest && currentUserProfile && entry.uid && entry.uid === currentUserProfile.uid);
     const isOnline = Boolean(entry.isOnline);
 
     renderAvatar(viewerAvatar, {
-        photoUrl: entry.photoUrl || "",
+        photoUrl: isGuest ? "" : (entry.photoUrl || ""),
         name: displayName
     });
     viewerDisplayName.textContent = displayName;
-    viewerUsername.textContent = `@${username}`;
+    viewerUsername.textContent = isGuest ? "Temporary guest" : `@${username}`;
 
     if (viewerPresence) {
         const dot = viewerPresence.querySelector(".status-dot");
         const textEl = viewerPresence.querySelector(".status-text");
         if (dot) dot.className = `status-dot ${isOnline ? "connected" : "disconnected"}`;
         if (textEl) {
-            if (isOnline) textEl.textContent = "Online";
+            if (isGuest) textEl.textContent = isOnline ? "Active in room" : "Guest";
+            else if (isOnline) textEl.textContent = "Online";
             else if (entry.lastSeen) textEl.textContent = `Last seen ${formatTime(entry.lastSeen)}`;
             else textEl.textContent = "Offline";
         }
     }
 
-    const cleanBio = String(entry.bio || "").trim();
-    if (cleanBio) {
+    const cleanBio = isGuest ? "" : String(entry.bio || "").trim();
+    if (isGuest) {
+        viewerBio.textContent = "Temporary guest user — not signed in to a ChatSphere account.";
+        viewerBio.classList.add("is-empty");
+    } else if (cleanBio) {
         viewerBio.textContent = cleanBio;
         viewerBio.classList.remove("is-empty");
     } else {
@@ -1242,7 +1411,7 @@ function renderViewerContent(entry) {
         viewerBio.classList.add("is-empty");
     }
 
-    const cleanSocial = String(entry.socialLink || "").trim();
+    const cleanSocial = isGuest ? "" : String(entry.socialLink || "").trim();
     if (cleanSocial && isValidSocialLink(cleanSocial)) {
         applySafeSocialLink(viewerSocialLink, viewerSocialLabel, cleanSocial);
         viewerSocialBlock.classList.remove("hidden");
@@ -1254,7 +1423,7 @@ function renderViewerContent(entry) {
     const alreadyInDmWithUser = Boolean(
         chatMode === "dm" && activeDm && entry.uid && activeDm.otherUid === entry.uid
     );
-    const canMessage = Boolean(currentUserProfile && entry.uid && !isSelf && !alreadyInDmWithUser);
+    const canMessage = Boolean(!isGuest && currentUserProfile && entry.uid && !isSelf && !alreadyInDmWithUser);
     viewerMessageBtn.classList.toggle("hidden", !canMessage);
     viewerEditSelfBtn.classList.toggle("hidden", !isSelf);
 }
@@ -1262,9 +1431,20 @@ function renderViewerContent(entry) {
 async function openUserProfileViewer(target) {
     if (!userProfileOverlay || !target) return;
 
-    const initial = typeof target === "string"
-        ? { username: target.replace(/^@/, ""), displayName: target.replace(/^@/, "") }
-        : { ...target };
+    let initial;
+    if (typeof target === "string") {
+        const clean = target.replace(/^@/, "");
+        const cached = getCachedPublicProfileSync(clean);
+        initial = cached ? { ...cached } : { username: clean, displayName: clean };
+    } else {
+        initial = { ...target };
+        if (!initial.isGuest && initial.username && !initial.uid) {
+            const cached = getCachedPublicProfileSync(initial.username);
+            if (cached) {
+                initial = { ...cached, ...initial, photoUrl: initial.photoUrl || cached.photoUrl, bio: initial.bio || cached.bio, socialLink: initial.socialLink || cached.socialLink, uid: cached.uid };
+            }
+        }
+    }
 
     if (!initial.username) return;
     viewerCurrentEntry = initial;
@@ -1273,11 +1453,11 @@ async function openUserProfileViewer(target) {
     userProfileOverlay.classList.add("open");
     userProfileOverlay.setAttribute("aria-hidden", "false");
 
-    if (!firebaseReady) return;
+    if (initial.isGuest || !firebaseReady || !isValidUsernameFormat(initial.username)) return;
 
     try {
-        const fresh = await getUsernameEntry(initial.username);
-        if (fresh) {
+        const fresh = await fetchCachedPublicProfile(initial.username, true);
+        if (fresh && viewerCurrentEntry && viewerCurrentEntry.username && viewerCurrentEntry.username.toLowerCase() === initial.username.toLowerCase()) {
             viewerCurrentEntry = fresh;
             renderViewerContent(fresh);
         }
@@ -2164,34 +2344,65 @@ function renderParticipantsLists() {
             const li = document.createElement("li");
             li.className = "participant-item";
 
+            const cleanUsername = String(p.username || "").replace(/^@/, "").trim();
+            const isRegistered = Boolean(!p.isGuest && isValidUsernameFormat(cleanUsername));
+            const usernameLower = cleanUsername.toLowerCase();
+            const cachedProfile = isRegistered ? getCachedPublicProfileSync(cleanUsername) : null;
+
+            const left = document.createElement("button");
+            left.type = "button";
+            left.className = "participant-id-btn";
+            left.title = isRegistered ? `View @${cleanUsername}'s profile` : `View ${cleanUsername}'s info`;
+            left.addEventListener("click", () => {
+                closeSheet();
+                if (isRegistered) {
+                    openUserProfileViewer(cachedProfile || cleanUsername);
+                } else {
+                    openUserProfileViewer({
+                        username: cleanUsername,
+                        displayName: cleanUsername,
+                        isGuest: true,
+                        isOnline: true
+                    });
+                }
+            });
+
+            const avatarWrap = document.createElement("span");
+            avatarWrap.className = "participant-avatar-wrap";
+            avatarWrap.setAttribute("aria-hidden", "true");
+
+            const avatarEl = document.createElement("span");
+            avatarEl.className = "avatar avatar-xs";
+            if (isRegistered) {
+                avatarEl.dataset.profileAvatar = usernameLower;
+            }
+            renderAvatar(avatarEl, {
+                photoUrl: cachedProfile ? cachedProfile.photoUrl : "",
+                name: (cachedProfile && cachedProfile.displayName) || cleanUsername
+            });
+
             const dot = document.createElement("span");
-            dot.className = "status-dot connected";
-            dot.setAttribute("aria-hidden", "true");
+            dot.className = "status-dot connected participant-status-badge";
+            avatarWrap.appendChild(avatarEl);
+            avatarWrap.appendChild(dot);
 
             const name = document.createElement("span");
-            name.textContent = p.isGuest ? p.username : `@${p.username}`;
-
-            let left;
-            if (!p.isGuest && isValidUsernameFormat(p.username)) {
-                left = document.createElement("button");
-                left.type = "button";
-                left.className = "participant-id-btn";
-                left.title = `View @${p.username}'s profile`;
-                left.addEventListener("click", () => {
-                    closeSheet();
-                    openUserProfileViewer(p.username);
-                });
+            name.className = "participant-label-text";
+            if (isRegistered) {
+                name.dataset.profileSender = usernameLower;
+                name.textContent = (cachedProfile && cachedProfile.displayName && cachedProfile.displayName !== cleanUsername)
+                    ? `${cachedProfile.displayName} · @${cleanUsername}`
+                    : `@${cleanUsername}`;
             } else {
-                left = document.createElement("span");
-                left.className = "participant-name";
+                name.textContent = cleanUsername;
             }
 
-            left.appendChild(dot);
+            left.appendChild(avatarWrap);
             left.appendChild(name);
 
             const role = document.createElement("span");
             role.className = "participant-role";
-            const isMe = myName && p.username.toLowerCase() === myName.toLowerCase();
+            const isMe = myName && cleanUsername.toLowerCase() === myName.toLowerCase();
             if (isMe && p.isGuest) role.textContent = "You · Guest";
             else if (isMe) role.textContent = "You";
             else if (p.isGuest) role.textContent = "Guest";
@@ -2200,6 +2411,10 @@ function renderParticipantsLists() {
             li.appendChild(left);
             li.appendChild(role);
             ulEl.appendChild(li);
+
+            if (isRegistered) {
+                fetchCachedPublicProfile(cleanUsername);
+            }
         });
     };
 
@@ -2315,8 +2530,9 @@ async function openRoomChat(roomCodeValue, explicitIdentity = null) {
                         text: m.text,
                         direction: m.isSelf ? "sent" : "received",
                         senderLabel: m.isSelf ? null : (m.isGuest ? `${m.senderUsername} · Guest` : `@${m.senderUsername}`),
-                        senderUsername: m.isSelf ? null : m.senderUsername,
+                        senderUsername: m.isSelf ? currentUserProfile.username : m.senderUsername,
                         isGuestSender: Boolean(m.isGuest),
+                        showAvatar: true,
                         timeDate: m.createdAt,
                         tickStatus: m.isSelf ? "delivered" : null
                     });
@@ -2446,6 +2662,7 @@ function connectToRoomSocket(roomCodeValue, identity) {
                 senderLabel,
                 senderUsername: data.sender || null,
                 isGuestSender: Boolean(data.isGuest),
+                showAvatar: true,
                 timeDate: data.timestamp ? new Date(data.timestamp) : new Date()
             });
 
@@ -2728,6 +2945,14 @@ if (wsPeerHeaderBtn) {
     });
 }
 
+if (wsRoomHeaderInfo) {
+    wsRoomHeaderInfo.addEventListener("click", () => {
+        if (chatMode === "room") {
+            openSheet();
+        }
+    });
+}
+
 if (wsChatInfoBtn) {
     wsChatInfoBtn.addEventListener("click", () => {
         if (chatMode === "dm" && activeDm) {
@@ -2784,6 +3009,9 @@ async function send() {
             text,
             direction: "sent",
             senderLabel: null,
+            senderUsername: myUsername,
+            isGuestSender: isGuest,
+            showAvatar: true,
             timeDate: new Date(),
             tickStatus: "delivered"
         });

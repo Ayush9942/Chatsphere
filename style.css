@@ -2779,6 +2779,111 @@ body.workspace-active {
 }
 
 /* ==========================================================================
+   Room Chat Message Avatars & Clickable Profile Triggers
+   ========================================================================== */
+.avatar-xs {
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
+}
+
+.message-row.has-avatar {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 10px;
+    max-width: 82%;
+}
+
+.message-row.has-avatar.sent {
+    flex-direction: row-reverse;
+}
+
+.message-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.message-row.sent .message-body {
+    align-items: flex-end;
+}
+
+.message-row.received .message-body {
+    align-items: flex-start;
+}
+
+.message-avatar-btn {
+    flex-shrink: 0;
+    padding: 0;
+    margin-bottom: 18px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: transform var(--duration-fast) var(--ease-standard),
+                box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.message-avatar-btn:hover {
+    transform: translateY(-1px) scale(1.04);
+}
+
+.message-avatar-btn:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 2px;
+}
+
+.message-avatar-btn .avatar {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.participant-avatar-wrap {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.participant-avatar-wrap .participant-status-badge {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--md-surface-solid);
+}
+
+.participant-label-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#wsRoomHeaderInfo {
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
+    margin-left: -8px;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+#wsRoomHeaderInfo:hover {
+    background: var(--md-primary-container);
+}
+
+@media (max-width: 640px) {
+    .message-row.has-avatar {
+        max-width: 90%;
+        gap: 8px;
+    }
+
+    .message-avatar-btn .avatar-sm {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+}
+
+/* ==========================================================================
    Reduced Motion Compliance
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
