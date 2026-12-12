@@ -158,7 +158,7 @@ body.chat-active {
     padding: 20px 24px;
 }
 
-button, input {
+button, input, textarea {
     font-family: inherit;
     color: inherit;
 }
@@ -173,7 +173,8 @@ button {
 }
 
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
     outline: 2px solid var(--md-primary);
     outline-offset: 2px;
 }
@@ -1304,21 +1305,116 @@ html.light .theme-toggle .icon-moon {
 .topbar-user {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
 }
 
-.topbar-user-identity {
+.topbar-profile-btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 13.5px;
+    gap: 10px;
+    padding: 4px 12px 4px 5px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-surface-subtle);
+    border: 1px solid var(--md-outline);
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-fast) var(--ease-standard);
+}
+
+.topbar-profile-btn:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+    transform: translateY(-1px);
+}
+
+.topbar-user-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    min-width: 0;
+    max-width: 140px;
+}
+
+.topbar-display-name {
+    font-size: 13px;
     font-weight: 600;
     color: var(--md-on-surface);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-handle-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
 }
 
 .topbar-username {
     font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--md-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-edit-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+    margin-left: 2px;
+}
+
+/* Circular Avatars */
+.avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--md-primary-container-hover);
+    border: 1px solid var(--md-outline-strong);
+    color: var(--md-on-surface);
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    user-select: none;
+}
+
+.avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.avatar-sm {
+    width: 32px;
+    height: 32px;
     font-size: 13px;
+}
+
+.avatar-md {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+}
+
+.avatar-lg {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+}
+
+.avatar-xl {
+    width: 68px;
+    height: 68px;
+    font-size: 26px;
 }
 
 .m3-btn-topbar-ghost {
@@ -1396,6 +1492,21 @@ html.light .theme-toggle .icon-moon {
     border-radius: var(--radius-md);
     background: var(--md-primary-container);
     border: 1px solid var(--md-outline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.signed-in-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.signed-in-banner-copy {
+    min-width: 0;
 }
 
 .signed-in-title {
@@ -1743,6 +1854,177 @@ html.light .theme-toggle .icon-moon {
 }
 
 /* ==========================================================================
+   Profile Customization Modal & Peer Profile Cards
+   ========================================================================== */
+.profile-sheet {
+    max-width: 468px;
+}
+
+.profile-photo-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--md-divider);
+}
+
+.profile-photo-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-photo-controls {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.profile-photo-buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.profile-photo-url-input {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 13.5px;
+}
+
+.optional-tag {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+    opacity: 0.78;
+    margin-left: 4px;
+}
+
+.field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.field-label-row .field-label {
+    margin-bottom: 0;
+}
+
+.char-counter {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--md-on-surface-variant);
+}
+
+.m3-textarea {
+    min-height: 86px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.profile-form-actions {
+    display: grid;
+    grid-template-columns: 0.8fr 1.2fr;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+/* Peer Profile (DM Rail & Mobile Sheet) */
+.peer-profile-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.peer-profile-names {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.peer-display-name {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--md-on-surface);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.peer-profile-names .rail-dm-handle {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--md-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.peer-bio {
+    margin-top: 12px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--md-on-surface-variant);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.peer-social-link {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    color: var(--md-on-surface);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.peer-social-link:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.peer-social-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dm-display-primary {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dm-handle-secondary {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 @media (max-width: 900px) {
@@ -1796,7 +2078,21 @@ html.light .theme-toggle .icon-moon {
     }
 
     .stage-topbar {
-        padding: 14px 20px;
+        padding: 14px 16px;
+        gap: 8px;
+    }
+
+    .topbar-user-meta {
+        max-width: 96px;
+    }
+
+    .topbar-edit-icon {
+        display: none;
+    }
+
+    .signed-in-banner {
+        flex-direction: column;
+        align-items: flex-start;
     }
 
     .hero-emblem {

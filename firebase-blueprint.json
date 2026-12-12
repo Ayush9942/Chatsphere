@@ -28,6 +28,18 @@
           "minLength": 1,
           "maxLength": 40
         },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "socialLink": {
+          "type": "string",
+          "maxLength": 300
+        },
         "email": {
           "type": "string",
           "maxLength": 254
@@ -49,7 +61,7 @@
     },
     "UsernameDirectoryEntry": {
       "title": "UsernameDirectoryEntry",
-      "description": "Public non-PII username reservation and live online presence record.",
+      "description": "Public non-PII username reservation, optional profile info, and live online presence record.",
       "type": "object",
       "properties": {
         "uid": {
@@ -74,6 +86,18 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "socialLink": {
+          "type": "string",
+          "maxLength": 300
         },
         "isOnline": {
           "type": "boolean"
@@ -282,7 +306,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserPrivate" },
-      "description": "Owner-only private user account document containing PII."
+      "description": "Owner-only private user account document containing PII and profile settings."
     },
     "/users/{userId}/savedRooms/{roomCode}": {
       "schema": { "$ref": "#/entities/SavedRoom" },
@@ -294,7 +318,7 @@
     },
     "/usernames/{usernameLower}": {
       "schema": { "$ref": "#/entities/UsernameDirectoryEntry" },
-      "description": "Public non-PII username registry used for uniqueness checks, DM search, and online presence."
+      "description": "Public non-PII username registry, optional profile photo/bio/social link, and online presence."
     },
     "/dms/{dmId}": {
       "schema": { "$ref": "#/entities/DirectConversation" },

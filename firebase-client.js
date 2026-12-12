@@ -30,7 +30,13 @@ export const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 export const ROOM_CODE_REGEX = /^[A-Z0-9_-]{2,12}$/;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_DISPLAY_NAME_LENGTH = 40;
+export const MAX_BIO_LENGTH = 160;
+export const MAX_SOCIAL_LINK_LENGTH = 300;
+export const MAX_PHOTO_URL_LENGTH = 16000;
 export const SYNTHETIC_EMAIL_DOMAIN = 'users.chatsphere.app';
+
+const DATA_IMAGE_REGEX = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const SOCIAL_LINK_REGEX = /^https?:\/\/[^\s]+$/;
 
 export const OperationType = Object.freeze({
     CREATE: 'create',
@@ -118,6 +124,29 @@ export function isValidUsernameFormat(raw) {
     return USERNAME_REGEX.test(normalizeUsername(raw));
 }
 
+export function isValidPhotoUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return true;
+    if (val.length > MAX_PHOTO_URL_LENGTH) return false;
+    return val.startsWith('https://') || DATA_IMAGE_REGEX.test(val);
+}
+
+export function normalizeOptionalSocialLink(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(val) && /^[^\s]+\.[^\s]+/.test(val)) {
+        return `https://${val}`;
+    }
+    return val;
+}
+
+export function isValidSocialLink(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return true;
+    if (val.length > MAX_SOCIAL_LINK_LENGTH) return false;
+    return SOCIAL_LINK_REGEX.test(val);
+}
+
 export function usernameToSyntheticEmail(username) {
     return `${normalizeUsername(username).toLowerCase()}@${SYNTHETIC_EMAIL_DOMAIN}`;
 }
@@ -159,13 +188,27 @@ export async function getUserProfile(uid) {
     }
 }
 
-export async function registerUserProfileAtomic({ uid, username, displayName, email, authMethod }) {
+export async function registerUserProfileAtomic({
+    uid,
+    username,
+    displayName,
+    email,
+    authMethod,
+    photoUrl = '',
+    bio = '',
+    socialLink = ''
+}) {
     const cleanUsername = normalizeUsername(username);
     if (!USERNAME_REGEX.test(cleanUsername)) {
         throw new Error('Username must be 3 to 20 characters using letters, numbers, or underscores.');
     }
     const usernameLower = cleanUsername.toLowerCase();
     const cleanDisplayName = String(displayName || cleanUsername).trim().slice(0, MAX_DISPLAY_NAME_LENGTH) || cleanUsername;
+    const rawPhoto = String(photoUrl || '').trim();
+    const cleanPhotoUrl = isValidPhotoUrl(rawPhoto) ? rawPhoto : '';
+    const cleanBio = String(bio || '').trim().slice(0, MAX_BIO_LENGTH);
+    const normalizedSocial = normalizeOptionalSocialLink(socialLink);
+    const cleanSocialLink = isValidSocialLink(normalizedSocial) ? normalizedSocial : '';
 
     const existingEntry = await getUsernameEntry(usernameLower);
     if (existingEntry && existingEntry.uid !== uid) {
@@ -175,46 +218,237 @@ export async function registerUserProfileAtomic({ uid, username, displayName, em
     const userRef = doc(db, 'users', uid);
     const usernameRef = doc(db, 'usernames', usernameLower);
 
-    const userPayload = {
-        uid,
-        username: cleanUsername,
-        usernameLower,
-        displayName: cleanDisplayName,
-        authMethod: authMethod === 'password' ? 'password' : 'google',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-    };
-    if (email && typeof email === 'string' && email.length <= 254) {
-        userPayload.email = email;
-    }
+    const buildPayloads = (includeOptional) => {
+        const userPayload = {
+            uid,
+            username: cleanUsername,
+            usernameLower,
+            displayName: cleanDisplayName,
+            authMethod: authMethod === 'password' ? 'password' : 'google',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        };
+        if (email && typeof email === 'string' && email.length <= 254) {
+            userPayload.email = email;
+        }
 
-    const usernamePayload = {
-        uid,
-        username: cleanUsername,
-        usernameLower,
-        displayName: cleanDisplayName,
-        isOnline: true,
-        discoverable: true,
-        lastSeen: serverTimestamp(),
-        createdAt: serverTimestamp()
+        const usernamePayload = {
+            uid,
+            username: cleanUsername,
+            usernameLower,
+            displayName: cleanDisplayName,
+            isOnline: true,
+            discoverable: true,
+            lastSeen: serverTimestamp(),
+            createdAt: serverTimestamp()
+        };
+
+        if (includeOptional) {
+            if (cleanPhotoUrl) {
+                userPayload.photoUrl = cleanPhotoUrl;
+                usernamePayload.photoUrl = cleanPhotoUrl;
+            }
+            if (cleanBio) {
+                userPayload.bio = cleanBio;
+                usernamePayload.bio = cleanBio;
+            }
+            if (cleanSocialLink) {
+                userPayload.socialLink = cleanSocialLink;
+                usernamePayload.socialLink = cleanSocialLink;
+            }
+        }
+
+        return { userPayload, usernamePayload };
     };
 
-    const batch = writeBatch(db);
-    batch.set(userRef, userPayload);
-    batch.set(usernameRef, usernamePayload);
+    const hasOptional = Boolean(cleanPhotoUrl || cleanBio || cleanSocialLink);
+    const { userPayload, usernamePayload } = buildPayloads(hasOptional);
+
+    const commitPair = async (uPayload, unPayload) => {
+        const batch = writeBatch(db);
+        batch.set(userRef, uPayload);
+        batch.set(usernameRef, unPayload);
+        await batch.commit();
+    };
 
     try {
-        await batch.commit();
+        await commitPair(userPayload, usernamePayload);
         return {
             uid,
             username: cleanUsername,
             usernameLower,
             displayName: cleanDisplayName,
+            photoUrl: cleanPhotoUrl,
+            bio: cleanBio,
+            socialLink: cleanSocialLink,
             authMethod: userPayload.authMethod
         };
     } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error || '');
+        if (hasOptional && (msg.includes('Missing or insufficient permissions') || msg.includes('PERMISSION_DENIED'))) {
+            // Fallback for projects whose published Firestore rules have not yet added optional profile fields
+            const base = buildPayloads(false);
+            try {
+                await commitPair(base.userPayload, base.usernamePayload);
+                return {
+                    uid,
+                    username: cleanUsername,
+                    usernameLower,
+                    displayName: cleanDisplayName,
+                    photoUrl: '',
+                    bio: '',
+                    socialLink: '',
+                    authMethod: base.userPayload.authMethod
+                };
+            } catch (retryError) {
+                handleFirestoreError(retryError, OperationType.CREATE, `users/${uid}`);
+            }
+        }
         handleFirestoreError(error, OperationType.CREATE, `users/${uid}`);
     }
+}
+
+export async function updateUserProfile({
+    currentProfile,
+    newUsername,
+    displayName,
+    photoUrl = '',
+    bio = '',
+    socialLink = '',
+    dmThreads = []
+}) {
+    if (!currentProfile || !currentProfile.uid) {
+        throw new Error('You must be signed in to update your profile.');
+    }
+
+    const uid = currentProfile.uid;
+    const cleanUsername = normalizeUsername(newUsername);
+    if (!USERNAME_REGEX.test(cleanUsername)) {
+        throw new Error('Username must be 3 to 20 characters using letters, numbers, or underscores.');
+    }
+
+    const newLower = cleanUsername.toLowerCase();
+    const oldLower = currentProfile.usernameLower;
+    const cleanDisplayName = String(displayName || '').trim().slice(0, MAX_DISPLAY_NAME_LENGTH) || cleanUsername;
+    const cleanPhotoUrl = String(photoUrl || '').trim();
+    if (!isValidPhotoUrl(cleanPhotoUrl)) {
+        throw new Error('Profile photo must be an https:// image link or an uploaded image under 16 KB.');
+    }
+
+    const cleanBio = String(bio || '').trim().slice(0, MAX_BIO_LENGTH);
+    const cleanSocialLink = normalizeOptionalSocialLink(socialLink);
+    if (!isValidSocialLink(cleanSocialLink)) {
+        throw new Error('Social link must be a valid https:// or http:// URL (max 300 characters).');
+    }
+
+    const prevPhoto = currentProfile.photoUrl || '';
+    const prevBio = currentProfile.bio || '';
+    const prevSocial = currentProfile.socialLink || '';
+
+    const userRef = doc(db, 'users', uid);
+
+    if (newLower === oldLower) {
+        const userPatch = {
+            displayName: cleanDisplayName,
+            updatedAt: serverTimestamp()
+        };
+        const usernamePatch = {
+            displayName: cleanDisplayName,
+            lastSeen: serverTimestamp()
+        };
+
+        if (cleanUsername !== currentProfile.username) {
+            userPatch.username = cleanUsername;
+            usernamePatch.username = cleanUsername;
+        }
+        if (cleanPhotoUrl !== prevPhoto) {
+            userPatch.photoUrl = cleanPhotoUrl;
+            usernamePatch.photoUrl = cleanPhotoUrl;
+        }
+        if (cleanBio !== prevBio) {
+            userPatch.bio = cleanBio;
+            usernamePatch.bio = cleanBio;
+        }
+        if (cleanSocialLink !== prevSocial) {
+            userPatch.socialLink = cleanSocialLink;
+            usernamePatch.socialLink = cleanSocialLink;
+        }
+
+        const batch = writeBatch(db);
+        batch.update(userRef, userPatch);
+        batch.update(doc(db, 'usernames', oldLower), usernamePatch);
+
+        try {
+            await batch.commit();
+        } catch (error) {
+            handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+        }
+    } else {
+        const existingEntry = await getUsernameEntry(newLower);
+        if (existingEntry && existingEntry.uid !== uid) {
+            throw new Error(`@${cleanUsername} is already taken. Choose another username.`);
+        }
+
+        const newUsernamePayload = {
+            uid,
+            username: cleanUsername,
+            usernameLower: newLower,
+            displayName: cleanDisplayName,
+            isOnline: true,
+            discoverable: true,
+            lastSeen: serverTimestamp(),
+            createdAt: serverTimestamp()
+        };
+        const userRenamePatch = {
+            username: cleanUsername,
+            usernameLower: newLower,
+            displayName: cleanDisplayName,
+            updatedAt: serverTimestamp()
+        };
+
+        if (cleanPhotoUrl) newUsernamePayload.photoUrl = cleanPhotoUrl;
+        if (cleanBio) newUsernamePayload.bio = cleanBio;
+        if (cleanSocialLink) newUsernamePayload.socialLink = cleanSocialLink;
+
+        if (cleanPhotoUrl !== prevPhoto) userRenamePatch.photoUrl = cleanPhotoUrl;
+        if (cleanBio !== prevBio) userRenamePatch.bio = cleanBio;
+        if (cleanSocialLink !== prevSocial) userRenamePatch.socialLink = cleanSocialLink;
+
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'usernames', newLower), newUsernamePayload);
+        batch.delete(doc(db, 'usernames', oldLower));
+        batch.update(userRef, userRenamePatch);
+
+        try {
+            await batch.commit();
+        } catch (error) {
+            handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+        }
+    }
+
+    if (cleanUsername !== currentProfile.username && Array.isArray(dmThreads) && dmThreads.length > 0) {
+        await Promise.allSettled(
+            dmThreads.map((thread) => {
+                if (!thread || !thread.id) return Promise.resolve();
+                const field = thread.participantA === uid ? 'usernameA' : (thread.participantB === uid ? 'usernameB' : null);
+                if (!field) return Promise.resolve();
+                return updateDoc(doc(db, 'dms', thread.id), {
+                    [field]: cleanUsername,
+                    updatedAt: serverTimestamp()
+                });
+            })
+        );
+    }
+
+    return {
+        ...currentProfile,
+        username: cleanUsername,
+        usernameLower: newLower,
+        displayName: cleanDisplayName,
+        photoUrl: cleanPhotoUrl,
+        bio: cleanBio,
+        socialLink: cleanSocialLink
+    };
 }
 
 export async function signInWithGooglePopup() {

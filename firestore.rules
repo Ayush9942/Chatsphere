@@ -51,12 +51,40 @@ service cloud.firestore {
       return code is string && code.size() >= 2 && code.size() <= 12 && code.matches('^[A-Z0-9_\\-]+$');
     }
 
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoUrl' in data) || (
+        data.photoUrl is string
+        && data.photoUrl.size() <= 16000
+        && (
+          data.photoUrl == ''
+          || data.photoUrl.matches('^https://.*')
+          || data.photoUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
+    function isValidOptionalBio(data) {
+      return !('bio' in data) || (data.bio is string && data.bio.size() <= 160);
+    }
+
+    function isValidOptionalSocialLink(data) {
+      return !('socialLink' in data) || (
+        data.socialLink is string
+        && data.socialLink.size() <= 300
+        && (data.socialLink == '' || data.socialLink.matches('^https?://[^\\s]+$'))
+      );
+    }
+
     // =========================================================================
     // Validation Blueprints (Anti-Update-Gap)
     // =========================================================================
     function isValidUserPrivate(data, userId) {
       return data.keys().hasAll(['uid', 'username', 'usernameLower', 'displayName', 'authMethod', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'username', 'usernameLower', 'displayName', 'email', 'authMethod', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'username', 'usernameLower', 'displayName',
+          'photoUrl', 'bio', 'socialLink', 'email',
+          'authMethod', 'createdAt', 'updatedAt'
+        ])
         && data.uid is string
         && isValidId(data.uid)
         && data.uid == userId
@@ -67,6 +95,9 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 40
+        && isValidOptionalPhotoUrl(data)
+        && isValidOptionalBio(data)
+        && isValidOptionalSocialLink(data)
         && (!('email' in data) || (data.email is string && data.email.size() <= 254))
         && data.authMethod is string
         && data.authMethod in ['google', 'password']
@@ -76,7 +107,11 @@ service cloud.firestore {
 
     function isValidUsernameEntry(data, usernameLower) {
       return data.keys().hasAll(['uid', 'username', 'usernameLower', 'displayName', 'isOnline', 'discoverable', 'lastSeen', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'username', 'usernameLower', 'displayName', 'isOnline', 'discoverable', 'lastSeen', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'username', 'usernameLower', 'displayName',
+          'photoUrl', 'bio', 'socialLink',
+          'isOnline', 'discoverable', 'lastSeen', 'createdAt'
+        ])
         && data.uid is string
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -87,6 +122,9 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 40
+        && isValidOptionalPhotoUrl(data)
+        && isValidOptionalBio(data)
+        && isValidOptionalSocialLink(data)
         && data.isOnline is bool
         && data.discoverable is bool
         && data.lastSeen is timestamp
@@ -204,12 +242,28 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserPrivate(incoming(), userId)
         && incoming().uid == existing().uid
-        && incoming().username == existing().username
-        && incoming().usernameLower == existing().usernameLower
         && incoming().authMethod == existing().authMethod
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+        && (
+          // Action 1: Update optional profile details (same lowercase handle; allows casing edits)
+          (
+            incoming().usernameLower == existing().usernameLower
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'displayName', 'photoUrl', 'bio', 'socialLink', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Atomic username rename (creates new /usernames/{new} and deletes old /usernames/{old})
+          (
+            incoming().usernameLower != existing().usernameLower
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'usernameLower', 'displayName', 'photoUrl', 'bio', 'socialLink', 'updatedAt'
+            ])
+            && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
+            && getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower)).data.uid == userId
+            && !existsAfter(/databases/$(database)/documents/usernames/$(existing().usernameLower))
+          )
+        );
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -295,15 +349,16 @@ service cloud.firestore {
         && existing().uid == request.auth.uid
         && isValidUsernameEntry(incoming(), usernameLower)
         && incoming().uid == existing().uid
-        && incoming().username == existing().username
         && incoming().usernameLower == existing().usernameLower
         && incoming().createdAt == existing().createdAt
         && incoming().lastSeen == request.time
         && (
           // Action: Update live presence
           incoming().diff(existing()).affectedKeys().hasOnly(['isOnline', 'lastSeen']) ||
-          // Action: Update display name or discoverability
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'discoverable', 'lastSeen'])
+          // Action: Update optional public profile fields
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'displayName', 'photoUrl', 'bio', 'socialLink', 'discoverable', 'lastSeen'
+          ])
         );
 
       allow delete: if isAuthenticatedUser()
@@ -345,26 +400,44 @@ service cloud.firestore {
         && incoming().participants == existing().participants
         && incoming().participantA == existing().participantA
         && incoming().participantB == existing().participantB
-        && incoming().usernameA == existing().usernameA
-        && incoming().usernameB == existing().usernameB
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Record latest sent message preview
+          // Action 1: Record latest sent message preview
           (
-            incoming().lastMessageSenderId == request.auth.uid
+            incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && incoming().lastMessageSenderId == request.auth.uid
             && incoming().lastMessageStatus == 'delivered'
             && incoming().lastMessageAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'lastMessageText', 'lastMessageSenderId', 'lastMessageStatus', 'lastMessageAt', 'updatedAt'
             ])
           ) ||
-          // Action: Recipient marks latest message as seen
+          // Action 2: Recipient marks latest message as seen
           (
-            existing().lastMessageSenderId != request.auth.uid
+            incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && existing().lastMessageSenderId != request.auth.uid
             && existing().lastMessageStatus == 'delivered'
             && incoming().lastMessageStatus == 'seen'
             && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageStatus', 'updatedAt'])
+          ) ||
+          // Action 3: Participant A syncs their own renamed username
+          (
+            request.auth.uid == existing().participantA
+            && incoming().usernameB == existing().usernameB
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usernameA', 'updatedAt'])
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && incoming().usernameA == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          ) ||
+          // Action 4: Participant B syncs their own renamed username
+          (
+            request.auth.uid == existing().participantB
+            && incoming().usernameA == existing().usernameA
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usernameB', 'updatedAt'])
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && incoming().usernameB == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
           )
         );
 

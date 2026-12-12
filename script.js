@@ -5,9 +5,13 @@ import {
     getUsernameEntry,
     isUsernameTakenByAccount,
     isValidUsernameFormat,
+    isValidPhotoUrl,
+    isValidSocialLink,
+    normalizeOptionalSocialLink,
     normalizeUsername,
     suggestUsernameFromUser,
     registerUserProfileAtomic,
+    updateUserProfile,
     signInWithGooglePopup,
     signInWithUsernamePassword,
     signUpWithUsernamePassword,
@@ -23,7 +27,9 @@ import {
     archiveRoomMessage,
     loadSavedRooms,
     loadSavedRoomMessages,
-    firebaseProjectId
+    firebaseProjectId,
+    MAX_BIO_LENGTH,
+    MAX_PHOTO_URL_LENGTH
 } from './firebase-client.js';
 
 // =========================
@@ -33,9 +39,12 @@ import {
 const connectionScreen = document.getElementById("connectionScreen");
 const chatScreen = document.getElementById("chatScreen");
 
-// Topbar Auth
+// Topbar Auth & Profile
 const openAuthModalBtn = document.getElementById("openAuthModal");
 const topbarUserArea = document.getElementById("topbarUserArea");
+const openProfileBtn = document.getElementById("openProfileBtn");
+const topbarAvatar = document.getElementById("topbarAvatar");
+const topbarDisplayName = document.getElementById("topbarDisplayName");
 const topbarUsername = document.getElementById("topbarUsername");
 const signOutBtn = document.getElementById("signOutBtn");
 
@@ -50,7 +59,9 @@ const guestIdentityBlock = document.getElementById("guestIdentityBlock");
 const guestUsernameInput = document.getElementById("guestUsername");
 const guestUsernameError = document.getElementById("guestUsernameError");
 const signedInRoomNote = document.getElementById("signedInRoomNote");
+const roomBannerAvatar = document.getElementById("roomBannerAvatar");
 const signedInRoomHandle = document.getElementById("signedInRoomHandle");
+const roomEditProfileBtn = document.getElementById("roomEditProfileBtn");
 
 const createRoom = document.getElementById("createRoom");
 const joinRoom = document.getElementById("joinRoom");
@@ -82,6 +93,7 @@ const messageInput = document.getElementById("messageInput");
 const sendMessage = document.getElementById("sendMessage");
 const messages = document.getElementById("messages");
 const connectionStatus = document.getElementById("connectionStatus");
+const chatHeaderAvatar = document.getElementById("chatHeaderAvatar");
 const chatRoomHeading = document.getElementById("chatRoomHeading");
 const roomInfoButton = document.getElementById("roomInfoButton");
 
@@ -94,8 +106,12 @@ const railCapacityText = document.getElementById("railCapacityText");
 const railConnectionStatus = document.getElementById("railConnectionStatus");
 const sessionMessageCount = document.getElementById("sessionMessageCount");
 const railParticipantsList = document.getElementById("railParticipantsList");
+const railDmAvatar = document.getElementById("railDmAvatar");
 const railDmUsername = document.getElementById("railDmUsername");
 const railDmDisplayName = document.getElementById("railDmDisplayName");
+const railDmBio = document.getElementById("railDmBio");
+const railDmSocialLink = document.getElementById("railDmSocialLink");
+const railDmSocialLabel = document.getElementById("railDmSocialLabel");
 const railDmPresence = document.getElementById("railDmPresence");
 const railReconnectBtn = document.getElementById("railReconnectBtn");
 const railClearChat = document.getElementById("railClearChat");
@@ -106,6 +122,13 @@ const railLeaveLabel = document.getElementById("railLeaveLabel");
 const roomInfoOverlay = document.getElementById("roomInfoOverlay");
 const sheetTitle = document.getElementById("sheetTitle");
 const closeRoomInfo = document.getElementById("closeRoomInfo");
+const sheetDmProfileBlock = document.getElementById("sheetDmProfileBlock");
+const sheetDmAvatar = document.getElementById("sheetDmAvatar");
+const sheetDmDisplayName = document.getElementById("sheetDmDisplayName");
+const sheetDmUsername = document.getElementById("sheetDmUsername");
+const sheetDmBio = document.getElementById("sheetDmBio");
+const sheetDmSocialLink = document.getElementById("sheetDmSocialLink");
+const sheetDmSocialLabel = document.getElementById("sheetDmSocialLabel");
 const sheetRoomCodeBlock = document.getElementById("sheetRoomCodeBlock");
 const sheetRoomCode = document.getElementById("sheetRoomCode");
 const sheetCopyCode = document.getElementById("sheetCopyCode");
@@ -119,6 +142,25 @@ const sheetReconnectBtn = document.getElementById("sheetReconnectBtn");
 const sheetClearChat = document.getElementById("sheetClearChat");
 const sheetLeaveRoom = document.getElementById("sheetLeaveRoom");
 const sheetLeaveLabel = document.getElementById("sheetLeaveLabel");
+
+// Edit Profile Modal Elements
+const profileOverlay = document.getElementById("profileOverlay");
+const closeProfileModal = document.getElementById("closeProfileModal");
+const profileForm = document.getElementById("profileForm");
+const profileAvatarPreview = document.getElementById("profileAvatarPreview");
+const profilePhotoFile = document.getElementById("profilePhotoFile");
+const uploadProfilePhotoBtn = document.getElementById("uploadProfilePhotoBtn");
+const removeProfilePhotoBtn = document.getElementById("removeProfilePhotoBtn");
+const profilePhotoUrl = document.getElementById("profilePhotoUrl");
+const profileUsername = document.getElementById("profileUsername");
+const profilePasswordLoginNote = document.getElementById("profilePasswordLoginNote");
+const profileDisplayName = document.getElementById("profileDisplayName");
+const profileBio = document.getElementById("profileBio");
+const profileBioCount = document.getElementById("profileBioCount");
+const profileSocialLink = document.getElementById("profileSocialLink");
+const profileFormError = document.getElementById("profileFormError");
+const cancelProfileBtn = document.getElementById("cancelProfileBtn");
+const saveProfileBtn = document.getElementById("saveProfileBtn");
 
 // Auth Modal Elements
 const authOverlay = document.getElementById("authOverlay");
@@ -158,8 +200,10 @@ const MAX_ROOM_USERS = 20;
 let firebaseReady = false;
 let authReady = false;
 let currentAuthUser = null;
-let currentUserProfile = null; // { uid, username, usernameLower, displayName, authMethod }
+let currentUserProfile = null; // { uid, username, usernameLower, displayName, photoUrl, bio, socialLink, authMethod }
 let authMode = "signin"; // "signin" | "signup"
+let draftProfilePhotoUrl = "";
+let isCompletingSignUp = false;
 
 // Ephemeral in-memory guest identity ONLY (never stored in localStorage or Firestore; wiped on leave)
 let activeGuestUsername = null;
@@ -237,6 +281,110 @@ function formatTime(dateInput) {
         ? dateInput.toDate()
         : (dateInput instanceof Date ? dateInput : new Date());
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function getAvatarInitial(name) {
+    const cleaned = String(name || "").replace(/^@/, "").trim();
+    const match = cleaned.match(/[a-zA-Z0-9]/);
+    return match ? match[0].toUpperCase() : "?";
+}
+
+function renderAvatar(container, { photoUrl, name } = {}) {
+    if (!container) return;
+    container.textContent = "";
+    const initial = getAvatarInitial(name);
+    const cleanUrl = String(photoUrl || "").trim();
+
+    if (cleanUrl && isValidPhotoUrl(cleanUrl)) {
+        const img = document.createElement("img");
+        img.className = "avatar-img";
+        img.src = cleanUrl;
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.addEventListener("error", () => {
+            container.textContent = initial;
+        });
+        container.appendChild(img);
+    } else {
+        container.textContent = initial;
+    }
+}
+
+function formatSocialLinkLabel(rawUrl) {
+    try {
+        const parsed = new URL(rawUrl);
+        const host = parsed.hostname.replace(/^www\./, "");
+        const path = parsed.pathname === "/" ? "" : parsed.pathname.replace(/\/$/, "");
+        return `${host}${path}`;
+    } catch (_err) {
+        return rawUrl;
+    }
+}
+
+function applySafeSocialLink(anchorEl, labelEl, rawUrl) {
+    if (!anchorEl || !labelEl) return;
+    const clean = String(rawUrl || "").trim();
+    if (clean && isValidSocialLink(clean)) {
+        anchorEl.href = clean;
+        labelEl.textContent = formatSocialLinkLabel(clean);
+        anchorEl.classList.remove("hidden");
+    } else {
+        anchorEl.removeAttribute("href");
+        labelEl.textContent = "";
+        anchorEl.classList.add("hidden");
+    }
+}
+
+function compressImageFileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith("image/")) {
+            reject(new Error("Please choose a valid image file (PNG, JPG, or WebP)."));
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            reject(new Error("Image is too large. Please choose a file under 10 MB."));
+            return;
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            try {
+                const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+                const sx = Math.max(0, ((img.naturalWidth || img.width) - side) / 2);
+                const sy = Math.max(0, ((img.naturalHeight || img.height) - side) / 2);
+
+                const attempts = [
+                    { size: 96, quality: 0.72 },
+                    { size: 96, quality: 0.56 },
+                    { size: 72, quality: 0.52 }
+                ];
+
+                for (const { size, quality } of attempts) {
+                    const canvas = document.createElement("canvas");
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext("2d");
+                    if (!ctx) continue;
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+                    if (dataUrl.length <= MAX_PHOTO_URL_LENGTH && isValidPhotoUrl(dataUrl)) {
+                        resolve(dataUrl);
+                        return;
+                    }
+                }
+                reject(new Error("Could not compress photo under 16 KB. Try a simpler image or paste an https:// URL."));
+            } catch (_err) {
+                reject(new Error("Could not process that image."));
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error("Could not read that image file."));
+        };
+        img.src = objectUrl;
+    });
 }
 
 function createTickSvg(status) {
@@ -504,13 +652,18 @@ usernamePasswordForm.addEventListener("submit", async (event) => {
 
     try {
         if (authMode === "signup") {
-            const { profile } = await signUpWithUsernamePassword(usernameVal, passwordVal, displayNameVal);
-            currentUserProfile = profile;
-            await onSignedInProfileReady(profile);
-            authOverlay.classList.remove("open");
-            authOverlay.setAttribute("aria-hidden", "true");
-            usernamePasswordForm.reset();
-            showSnackbar(`Account created: @${profile.username}`);
+            isCompletingSignUp = true;
+            try {
+                const { profile } = await signUpWithUsernamePassword(usernameVal, passwordVal, displayNameVal);
+                currentUserProfile = profile;
+                await onSignedInProfileReady(profile);
+                authOverlay.classList.remove("open");
+                authOverlay.setAttribute("aria-hidden", "true");
+                usernamePasswordForm.reset();
+                showSnackbar(`Account created: @${profile.username}`);
+            } finally {
+                isCompletingSignUp = false;
+            }
         } else {
             const cred = await signInWithUsernamePassword(usernameVal, passwordVal);
             const profile = await getUserProfile(cred.user.uid);
@@ -561,12 +714,17 @@ usernameSetupForm.addEventListener("submit", async (event) => {
 
     try {
         const isPasswordProvider = currentAuthUser.providerData.some((p) => p.providerId === "password");
+        const initialGooglePhoto =
+            currentAuthUser.photoURL && currentAuthUser.photoURL.startsWith("https://")
+                ? currentAuthUser.photoURL
+                : "";
         const profile = await registerUserProfileAtomic({
             uid: currentAuthUser.uid,
             username: chosenUsername,
             displayName: chosenDisplay,
             email: currentAuthUser.email || "",
-            authMethod: isPasswordProvider ? "password" : "google"
+            authMethod: isPasswordProvider ? "password" : "google",
+            photoUrl: initialGooglePhoto
         });
         currentUserProfile = profile;
         await onSignedInProfileReady(profile);
@@ -574,7 +732,7 @@ usernameSetupForm.addEventListener("submit", async (event) => {
         authOverlay.setAttribute("aria-hidden", "true");
         showSnackbar(`Username @${profile.username} reserved`);
     } catch (error) {
-        setupUsernameError.textContent = error instanceof Error ? error.message : "Could not reserve username.";
+        setupUsernameError.textContent = formatAuthErrorMessage(error);
     } finally {
         submitBtn.disabled = false;
     }
@@ -607,9 +765,187 @@ function formatAuthErrorMessage(error) {
             return "Password must be at least 6 characters.";
         case "auth/popup-blocked":
             return "Popup was blocked by your browser. Please allow popups and try again.";
-        default:
-            return error instanceof Error ? error.message : "Authentication failed.";
+        default: {
+            const msg = error instanceof Error ? error.message : String(error || "");
+            if (msg.includes("Missing or insufficient permissions")) {
+                return "Database permission denied. Publish firestore.rules in your Firebase Console → Firestore → Rules.";
+            }
+            return msg || "Authentication failed.";
+        }
     }
+}
+
+
+// =========================
+// EDIT PROFILE MODAL (OPTIONAL CUSTOMIZATION)
+// =========================
+
+function updateProfilePreviewUI() {
+    const previewName = profileDisplayName.value.trim() || profileUsername.value.trim() || (currentUserProfile ? currentUserProfile.username : "User");
+    renderAvatar(profileAvatarPreview, {
+        photoUrl: draftProfilePhotoUrl,
+        name: previewName
+    });
+    removeProfilePhotoBtn.classList.toggle("hidden", !draftProfilePhotoUrl);
+}
+
+function updateBioCounter() {
+    const len = profileBio.value.length;
+    profileBioCount.textContent = `${len} / ${MAX_BIO_LENGTH}`;
+}
+
+function openProfileModal() {
+    if (!currentUserProfile || !profileOverlay) return;
+    profileFormError.textContent = "";
+
+    draftProfilePhotoUrl = currentUserProfile.photoUrl || "";
+    profilePhotoUrl.value = draftProfilePhotoUrl.startsWith("https://") ? draftProfilePhotoUrl : "";
+    profilePhotoFile.value = "";
+    profileUsername.value = currentUserProfile.username || "";
+    profileDisplayName.value = currentUserProfile.displayName || "";
+    profileBio.value = currentUserProfile.bio || "";
+    profileSocialLink.value = currentUserProfile.socialLink || "";
+
+    if (currentUserProfile.authMethod === "password" && currentAuthUser && currentAuthUser.email) {
+        const loginHandle = currentAuthUser.email.split("@")[0];
+        profilePasswordLoginNote.textContent = `Changing your username updates your public @handle everywhere. When signing in with your password, continue entering @${loginHandle}.`;
+        profilePasswordLoginNote.classList.remove("hidden");
+    } else {
+        profilePasswordLoginNote.textContent = "";
+        profilePasswordLoginNote.classList.add("hidden");
+    }
+
+    updateProfilePreviewUI();
+    updateBioCounter();
+
+    profileOverlay.classList.add("open");
+    profileOverlay.setAttribute("aria-hidden", "false");
+    profileUsername.focus();
+}
+
+function closeProfileModalDialog() {
+    if (!profileOverlay) return;
+    profileOverlay.classList.remove("open");
+    profileOverlay.setAttribute("aria-hidden", "true");
+}
+
+if (openProfileBtn) openProfileBtn.addEventListener("click", openProfileModal);
+if (roomEditProfileBtn) roomEditProfileBtn.addEventListener("click", openProfileModal);
+if (closeProfileModal) closeProfileModal.addEventListener("click", closeProfileModalDialog);
+if (cancelProfileBtn) cancelProfileBtn.addEventListener("click", closeProfileModalDialog);
+
+if (profileOverlay) {
+    profileOverlay.addEventListener("click", (event) => {
+        if (event.target === profileOverlay) {
+            closeProfileModalDialog();
+        }
+    });
+}
+
+if (uploadProfilePhotoBtn && profilePhotoFile) {
+    uploadProfilePhotoBtn.addEventListener("click", () => {
+        profilePhotoFile.click();
+    });
+
+    profilePhotoFile.addEventListener("change", async () => {
+        const file = profilePhotoFile.files && profilePhotoFile.files[0];
+        if (!file) return;
+        profileFormError.textContent = "";
+        uploadProfilePhotoBtn.disabled = true;
+        try {
+            const compressed = await compressImageFileToDataUrl(file);
+            draftProfilePhotoUrl = compressed;
+            profilePhotoUrl.value = "";
+            updateProfilePreviewUI();
+        } catch (err) {
+            profileFormError.textContent = err instanceof Error ? err.message : "Could not process image.";
+        } finally {
+            uploadProfilePhotoBtn.disabled = false;
+            profilePhotoFile.value = "";
+        }
+    });
+}
+
+if (removeProfilePhotoBtn) {
+    removeProfilePhotoBtn.addEventListener("click", () => {
+        draftProfilePhotoUrl = "";
+        profilePhotoUrl.value = "";
+        profilePhotoFile.value = "";
+        profileFormError.textContent = "";
+        updateProfilePreviewUI();
+    });
+}
+
+if (profilePhotoUrl) {
+    profilePhotoUrl.addEventListener("input", () => {
+        draftProfilePhotoUrl = profilePhotoUrl.value.trim();
+        profileFormError.textContent = "";
+        updateProfilePreviewUI();
+    });
+}
+
+if (profileDisplayName) profileDisplayName.addEventListener("input", updateProfilePreviewUI);
+if (profileUsername) profileUsername.addEventListener("input", updateProfilePreviewUI);
+if (profileBio) profileBio.addEventListener("input", updateBioCounter);
+
+if (profileForm) {
+    profileForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!currentUserProfile || !firebaseReady) return;
+        profileFormError.textContent = "";
+
+        const nextUsername = normalizeUsername(profileUsername.value);
+        const nextDisplayName = profileDisplayName.value.trim();
+        const nextPhotoUrl = draftProfilePhotoUrl.trim();
+        const nextBio = profileBio.value.trim();
+        const normalizedSocial = normalizeOptionalSocialLink(profileSocialLink.value);
+
+        if (!isValidUsernameFormat(nextUsername)) {
+            profileFormError.textContent = "Username must be 3–20 characters (letters, numbers, or underscores).";
+            profileUsername.focus();
+            return;
+        }
+        if (nextPhotoUrl && !isValidPhotoUrl(nextPhotoUrl)) {
+            profileFormError.textContent = "Profile photo URL must start with https:// (or upload an image).";
+            profilePhotoUrl.focus();
+            return;
+        }
+        if (normalizedSocial && !isValidSocialLink(normalizedSocial)) {
+            profileFormError.textContent = "Social link must be a valid https:// or http:// URL.";
+            profileSocialLink.focus();
+            return;
+        }
+
+        saveProfileBtn.disabled = true;
+        const previousUsername = currentUserProfile.username;
+
+        try {
+            const updated = await updateUserProfile({
+                currentProfile: currentUserProfile,
+                newUsername: nextUsername,
+                displayName: nextDisplayName || nextUsername,
+                photoUrl: nextPhotoUrl,
+                bio: nextBio,
+                socialLink: normalizedSocial,
+                dmThreads: latestDmThreads
+            });
+
+            currentUserProfile = updated;
+            renderAuthStateUI();
+            renderDmInbox();
+            closeProfileModalDialog();
+
+            if (updated.username !== previousUsername) {
+                showSnackbar(`Profile updated · now @${updated.username}`);
+            } else {
+                showSnackbar("Profile updated");
+            }
+        } catch (error) {
+            profileFormError.textContent = formatAuthErrorMessage(error);
+        } finally {
+            saveProfileBtn.disabled = false;
+        }
+    });
 }
 
 
@@ -630,8 +966,18 @@ function renderAuthStateUI() {
     dmAuthContent.classList.toggle("hidden", !signedIn);
 
     if (signedIn) {
+        const displayLabel = currentUserProfile.displayName || currentUserProfile.username;
+        topbarDisplayName.textContent = displayLabel;
         topbarUsername.textContent = `@${currentUserProfile.username}`;
         signedInRoomHandle.textContent = `@${currentUserProfile.username}`;
+        renderAvatar(topbarAvatar, {
+            photoUrl: currentUserProfile.photoUrl,
+            name: displayLabel
+        });
+        renderAvatar(roomBannerAvatar, {
+            photoUrl: currentUserProfile.photoUrl,
+            name: displayLabel
+        });
     } else {
         savedRoomsBlock.classList.add("hidden");
         savedRoomsList.innerHTML = "";
@@ -753,12 +1099,21 @@ function renderDmInbox() {
         const otherUid = isA ? thread.participantB : thread.participantA;
         const otherUsername = isA ? thread.usernameB : thread.usernameA;
         const presenceEntry = dmInboxPresenceMap.get(otherUsername.toLowerCase());
-        const isOnline = Boolean(presenceEntry && presenceEntry.data && presenceEntry.data.isOnline);
-        const displayName = (presenceEntry && presenceEntry.data && presenceEntry.data.displayName) || otherUsername;
+        const peerData = presenceEntry ? presenceEntry.data : null;
+        const isOnline = Boolean(peerData && peerData.isOnline);
+        const displayName = (peerData && peerData.displayName) || otherUsername;
+        const photoUrl = (peerData && peerData.photoUrl) || "";
+        const bio = (peerData && peerData.bio) || "";
+        const socialLink = (peerData && peerData.socialLink) || "";
 
         const rowBtn = document.createElement("button");
         rowBtn.type = "button";
         rowBtn.className = "dm-thread-row";
+
+        const avatarEl = document.createElement("span");
+        avatarEl.className = "avatar avatar-md";
+        avatarEl.setAttribute("aria-hidden", "true");
+        renderAvatar(avatarEl, { photoUrl, name: displayName });
 
         const info = document.createElement("div");
         info.className = "dm-row-info";
@@ -771,8 +1126,8 @@ function renderDmInbox() {
         dot.setAttribute("aria-hidden", "true");
 
         const handle = document.createElement("span");
-        handle.className = "dm-handle";
-        handle.textContent = `@${otherUsername}`;
+        handle.className = displayName !== otherUsername ? "dm-display-primary" : "dm-handle";
+        handle.textContent = displayName !== otherUsername ? displayName : `@${otherUsername}`;
 
         const presenceText = document.createElement("span");
         presenceText.className = "dm-presence-label";
@@ -780,6 +1135,12 @@ function renderDmInbox() {
 
         top.appendChild(dot);
         top.appendChild(handle);
+        if (displayName !== otherUsername) {
+            const subHandle = document.createElement("span");
+            subHandle.className = "dm-handle-secondary";
+            subHandle.textContent = `@${otherUsername}`;
+            top.appendChild(subHandle);
+        }
         top.appendChild(presenceText);
 
         const preview = document.createElement("div");
@@ -804,6 +1165,7 @@ function renderDmInbox() {
         timeSpan.textContent = thread.lastMessageAt ? formatTime(thread.lastMessageAt) : "";
         meta.appendChild(timeSpan);
 
+        rowBtn.appendChild(avatarEl);
         rowBtn.appendChild(info);
         rowBtn.appendChild(meta);
 
@@ -812,7 +1174,10 @@ function renderDmInbox() {
                 dmId: thread.id,
                 otherUid,
                 otherUsername,
-                otherDisplayName: displayName
+                otherDisplayName: displayName,
+                otherPhotoUrl: photoUrl,
+                otherBio: bio,
+                otherSocialLink: socialLink
             });
         });
 
@@ -873,6 +1238,14 @@ async function runUsernameSearch() {
             const row = document.createElement("div");
             row.className = "dm-user-row";
 
+            const avatarEl = document.createElement("span");
+            avatarEl.className = "avatar avatar-md";
+            avatarEl.setAttribute("aria-hidden", "true");
+            renderAvatar(avatarEl, {
+                photoUrl: userEntry.photoUrl || "",
+                name: userEntry.displayName || userEntry.username
+            });
+
             const info = document.createElement("div");
             info.className = "dm-row-info";
 
@@ -883,9 +1256,10 @@ async function runUsernameSearch() {
             dot.className = `status-dot ${userEntry.isOnline ? "connected" : "disconnected"}`;
             dot.setAttribute("aria-hidden", "true");
 
+            const displayText = userEntry.displayName || userEntry.username;
             const handle = document.createElement("span");
-            handle.className = "dm-handle";
-            handle.textContent = `@${userEntry.username}`;
+            handle.className = displayText !== userEntry.username ? "dm-display-primary" : "dm-handle";
+            handle.textContent = displayText !== userEntry.username ? displayText : `@${userEntry.username}`;
 
             const statusLbl = document.createElement("span");
             statusLbl.className = "dm-presence-label";
@@ -893,11 +1267,17 @@ async function runUsernameSearch() {
 
             top.appendChild(dot);
             top.appendChild(handle);
+            if (displayText !== userEntry.username) {
+                const subHandle = document.createElement("span");
+                subHandle.className = "dm-handle-secondary";
+                subHandle.textContent = `@${userEntry.username}`;
+                top.appendChild(subHandle);
+            }
             top.appendChild(statusLbl);
 
             const sub = document.createElement("span");
             sub.className = "dm-preview";
-            sub.textContent = userEntry.displayName || userEntry.username;
+            sub.textContent = userEntry.bio || userEntry.displayName || `@${userEntry.username}`;
 
             info.appendChild(top);
             info.appendChild(sub);
@@ -914,7 +1294,10 @@ async function runUsernameSearch() {
                         dmId: dmDoc.id,
                         otherUid: userEntry.uid,
                         otherUsername: userEntry.username,
-                        otherDisplayName: userEntry.displayName || userEntry.username
+                        otherDisplayName: userEntry.displayName || userEntry.username,
+                        otherPhotoUrl: userEntry.photoUrl || "",
+                        otherBio: userEntry.bio || "",
+                        otherSocialLink: userEntry.socialLink || ""
                     });
                 } catch (err) {
                     console.error("Failed opening DM:", err);
@@ -924,6 +1307,7 @@ async function runUsernameSearch() {
                 }
             });
 
+            row.appendChild(avatarEl);
             row.appendChild(info);
             row.appendChild(actionBtn);
             dmSearchResults.appendChild(row);
@@ -1191,12 +1575,14 @@ async function openRoomChat(roomCodeValue) {
     window.scrollTo(0, 0);
 
     // Switch rail & sheet into Room Mode
+    chatHeaderAvatar.classList.add("hidden");
     railRoomMode.classList.remove("hidden");
     railDmMode.classList.add("hidden");
     railClearChat.classList.remove("hidden");
     railLeaveLabel.textContent = "Leave room";
 
     sheetTitle.textContent = "Room details";
+    sheetDmProfileBlock.classList.add("hidden");
     sheetRoomCodeBlock.classList.remove("hidden");
     sheetCapacityRow.classList.remove("hidden");
     sheetParticipantsBlock.classList.remove("hidden");
@@ -1454,7 +1840,48 @@ function updateDmPresenceUI(presenceData) {
     }
 }
 
-function openDirectMessageChat({ dmId, otherUid, otherUsername, otherDisplayName }) {
+function updateDmPeerProfileUI({ username, displayName, photoUrl = "", bio = "", socialLink = "" }) {
+    const cleanName = displayName || username;
+    const handleStr = `@${username}`;
+
+    chatRoomHeading.textContent = cleanName !== username ? cleanName : handleStr;
+    renderAvatar(chatHeaderAvatar, { photoUrl, name: cleanName });
+
+    railDmDisplayName.textContent = cleanName;
+    railDmUsername.textContent = handleStr;
+    renderAvatar(railDmAvatar, { photoUrl, name: cleanName });
+
+    sheetTitle.textContent = cleanName;
+    sheetDmDisplayName.textContent = cleanName;
+    sheetDmUsername.textContent = handleStr;
+    renderAvatar(sheetDmAvatar, { photoUrl, name: cleanName });
+
+    const cleanBio = String(bio || "").trim();
+    if (cleanBio) {
+        railDmBio.textContent = cleanBio;
+        railDmBio.classList.remove("hidden");
+        sheetDmBio.textContent = cleanBio;
+        sheetDmBio.classList.remove("hidden");
+    } else {
+        railDmBio.textContent = "";
+        railDmBio.classList.add("hidden");
+        sheetDmBio.textContent = "";
+        sheetDmBio.classList.add("hidden");
+    }
+
+    applySafeSocialLink(railDmSocialLink, railDmSocialLabel, socialLink);
+    applySafeSocialLink(sheetDmSocialLink, sheetDmSocialLabel, socialLink);
+}
+
+function openDirectMessageChat({
+    dmId,
+    otherUid,
+    otherUsername,
+    otherDisplayName,
+    otherPhotoUrl = "",
+    otherBio = "",
+    otherSocialLink = ""
+}) {
     if (!currentUserProfile) {
         openAuthModal("main");
         return;
@@ -1477,13 +1904,14 @@ function openDirectMessageChat({ dmId, otherUid, otherUsername, otherDisplayName
     window.scrollTo(0, 0);
 
     // Switch rail & sheet into DM Mode
+    chatHeaderAvatar.classList.remove("hidden");
     railRoomMode.classList.add("hidden");
     railDmMode.classList.remove("hidden");
     railReconnectBtn.classList.add("hidden");
     railClearChat.classList.add("hidden");
     railLeaveLabel.textContent = "Back to chats";
 
-    sheetTitle.textContent = `@${otherUsername}`;
+    sheetDmProfileBlock.classList.remove("hidden");
     sheetRoomCodeBlock.classList.add("hidden");
     sheetCapacityRow.classList.add("hidden");
     sheetParticipantsBlock.classList.add("hidden");
@@ -1491,19 +1919,29 @@ function openDirectMessageChat({ dmId, otherUid, otherUsername, otherDisplayName
     sheetClearChat.classList.add("hidden");
     sheetLeaveLabel.textContent = "Back to chats";
 
-    chatRoomHeading.textContent = `@${otherUsername}`;
-    railDmUsername.textContent = `@${otherUsername}`;
-    railDmDisplayName.textContent = otherDisplayName || otherUsername;
+    updateDmPeerProfileUI({
+        username: otherUsername,
+        displayName: otherDisplayName || otherUsername,
+        photoUrl: otherPhotoUrl,
+        bio: otherBio,
+        socialLink: otherSocialLink
+    });
 
     messages.innerHTML = "";
     messageCount = 0;
     updateMessageCountDisplay();
     updateDmPresenceUI(null);
 
-    // Subscribe to peer's live online status
+    // Subscribe to peer's live online status & public profile fields
     dmPeerPresenceUnsubscribe = subscribeUserPresence(otherUsername.toLowerCase(), (presenceData) => {
-        if (presenceData && presenceData.displayName) {
-            railDmDisplayName.textContent = presenceData.displayName;
+        if (presenceData) {
+            updateDmPeerProfileUI({
+                username: presenceData.username || otherUsername,
+                displayName: presenceData.displayName || otherDisplayName || otherUsername,
+                photoUrl: presenceData.photoUrl || "",
+                bio: presenceData.bio || "",
+                socialLink: presenceData.socialLink || ""
+            });
         }
         updateDmPresenceUI(presenceData);
     });
@@ -1738,6 +2176,7 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
         if (roomInfoOverlay && roomInfoOverlay.classList.contains("open")) closeSheet();
         if (authOverlay && authOverlay.classList.contains("open")) closeAuthModalDialog();
+        if (profileOverlay && profileOverlay.classList.contains("open")) closeProfileModalDialog();
     }
 });
 
@@ -1764,13 +2203,17 @@ async function bootstrap() {
                 return;
             }
 
+            if (isCompletingSignUp) {
+                return;
+            }
+
             try {
                 const profile = await getUserProfile(user.uid);
                 if (profile) {
                     currentUserProfile = profile;
                     await onSignedInProfileReady(profile);
-                } else {
-                    // Signed in via Google for the first time without a reserved username yet
+                } else if (!isCompletingSignUp) {
+                    // Signed in for the first time without a reserved username document yet
                     currentUserProfile = null;
                     renderAuthStateUI();
                     setupUsernameInput.value = suggestUsernameFromUser(user);

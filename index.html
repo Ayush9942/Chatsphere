@@ -53,12 +53,22 @@
                         <span>Sign In</span>
                     </button>
 
-                    <!-- Signed-in Identity Summary -->
+                    <!-- Signed-in Identity Summary (Clickable to Edit Profile) -->
                     <div id="topbarUserArea" class="topbar-user hidden">
-                        <span class="topbar-user-identity">
-                            <span class="status-dot connected" aria-hidden="true"></span>
-                            <span id="topbarUsername" class="topbar-username">@user</span>
-                        </span>
+                        <button type="button" id="openProfileBtn" class="topbar-profile-btn" title="Edit profile" aria-label="Edit your profile">
+                            <span id="topbarAvatar" class="avatar avatar-sm" aria-hidden="true"></span>
+                            <span class="topbar-user-meta">
+                                <span id="topbarDisplayName" class="topbar-display-name">User</span>
+                                <span class="topbar-handle-row">
+                                    <span class="status-dot connected" aria-hidden="true"></span>
+                                    <span id="topbarUsername" class="topbar-username">@user</span>
+                                </span>
+                            </span>
+                            <svg class="topbar-edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 20h9"></path>
+                                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                            </svg>
+                        </button>
                         <button type="button" id="signOutBtn" class="m3-btn-topbar-ghost">
                             Sign out
                         </button>
@@ -201,10 +211,16 @@
                         </div>
 
                         <div id="signedInRoomNote" class="signed-in-banner hidden">
-                            <div>
-                                <p class="signed-in-title">Joining as <strong id="signedInRoomHandle">@user</strong></p>
-                                <p class="signed-in-sub">Your room messages are archived privately to your account.</p>
+                            <div class="signed-in-banner-left">
+                                <span id="roomBannerAvatar" class="avatar avatar-md" aria-hidden="true"></span>
+                                <div class="signed-in-banner-copy">
+                                    <p class="signed-in-title">Joining as <strong id="signedInRoomHandle">@user</strong></p>
+                                    <p class="signed-in-sub">Your room messages are archived privately to your account.</p>
+                                </div>
                             </div>
+                            <button type="button" id="roomEditProfileBtn" class="m3-btn-topbar-ghost">
+                                Edit profile
+                            </button>
                         </div>
 
                         <!-- Create Room Flow -->
@@ -377,8 +393,21 @@
                 <div id="railDmMode" class="hidden">
                     <div class="rail-section">
                         <p class="rail-label">Direct message</p>
-                        <p id="railDmUsername" class="rail-dm-handle">@username</p>
-                        <p id="railDmDisplayName" class="rail-hint">Registered account</p>
+                        <div class="peer-profile-head">
+                            <span id="railDmAvatar" class="avatar avatar-lg" aria-hidden="true"></span>
+                            <div class="peer-profile-names">
+                                <p id="railDmDisplayName" class="peer-display-name">Registered account</p>
+                                <p id="railDmUsername" class="rail-dm-handle">@username</p>
+                            </div>
+                        </div>
+                        <p id="railDmBio" class="peer-bio hidden"></p>
+                        <a id="railDmSocialLink" class="peer-social-link hidden" href="#" target="_blank" rel="noopener noreferrer">
+                            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                            </svg>
+                            <span id="railDmSocialLabel"></span>
+                        </a>
                     </div>
 
                     <div class="rail-divider"></div>
@@ -422,6 +451,8 @@
                             <path d="M19 12H5M12 19l-7-7 7-7"></path>
                         </svg>
                     </button>
+
+                    <span id="chatHeaderAvatar" class="avatar avatar-md hidden" aria-hidden="true"></span>
 
                     <div class="chat-info">
                         <h2 id="chatRoomHeading">ChatSphere</h2>
@@ -632,6 +663,124 @@
     </div>
 
     <!-- =========================
+         EDIT PROFILE MODAL (OPTIONAL CUSTOMIZATION)
+    ========================== -->
+    <div id="profileOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="profileModalTitle">Edit profile</h3>
+                <button type="button" id="closeProfileModal" class="icon-btn-sm" aria-label="Close edit profile dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="profileForm" class="auth-form" novalidate>
+                <!-- Optional Profile Photo -->
+                <div class="profile-photo-section">
+                    <div class="profile-photo-row">
+                        <span id="profileAvatarPreview" class="avatar avatar-xl" aria-hidden="true"></span>
+                        <div class="profile-photo-controls">
+                            <p class="field-label">Profile photo <span class="optional-tag">optional</span></p>
+                            <div class="profile-photo-buttons">
+                                <input type="file" id="profilePhotoFile" accept="image/*" class="hidden">
+                                <button type="button" id="uploadProfilePhotoBtn" class="m3-btn m3-btn-tonal-sm">
+                                    Upload photo
+                                </button>
+                                <button type="button" id="removeProfilePhotoBtn" class="m3-btn-topbar-ghost hidden">
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <input
+                        type="url"
+                        id="profilePhotoUrl"
+                        class="m3-input profile-photo-url-input"
+                        placeholder="Or paste an https:// image URL (optional)"
+                        maxlength="16000"
+                        autocomplete="off"
+                        spellcheck="false"
+                    >
+                    <p class="field-hint">Uploaded images are resized automatically so your profile stays fast and free.</p>
+                </div>
+
+                <!-- Unique Username -->
+                <div class="form-field">
+                    <label for="profileUsername" class="field-label">Username</label>
+                    <input
+                        type="text"
+                        id="profileUsername"
+                        class="m3-input"
+                        placeholder="3–20 letters, numbers, or _"
+                        maxlength="20"
+                        autocomplete="username"
+                        spellcheck="false"
+                        required
+                    >
+                    <p id="profilePasswordLoginNote" class="field-hint hidden"></p>
+                </div>
+
+                <!-- Optional Visible Name -->
+                <div class="form-field">
+                    <label for="profileDisplayName" class="field-label">Visible name <span class="optional-tag">optional</span></label>
+                    <input
+                        type="text"
+                        id="profileDisplayName"
+                        class="m3-input"
+                        placeholder="How people see your name"
+                        maxlength="40"
+                        autocomplete="name"
+                    >
+                </div>
+
+                <!-- Optional Bio -->
+                <div class="form-field">
+                    <div class="field-label-row">
+                        <label for="profileBio" class="field-label">Bio <span class="optional-tag">optional</span></label>
+                        <span id="profileBioCount" class="char-counter tabular-nums">0 / 160</span>
+                    </div>
+                    <textarea
+                        id="profileBio"
+                        class="m3-input m3-textarea"
+                        rows="3"
+                        maxlength="160"
+                        placeholder="Add a short bio about yourself..."
+                    ></textarea>
+                </div>
+
+                <!-- Optional Social Link -->
+                <div class="form-field">
+                    <label for="profileSocialLink" class="field-label">Social link <span class="optional-tag">optional</span></label>
+                    <input
+                        type="url"
+                        id="profileSocialLink"
+                        class="m3-input"
+                        placeholder="https://instagram.com/you or github.com/you"
+                        maxlength="300"
+                        autocomplete="url"
+                        spellcheck="false"
+                    >
+                </div>
+
+                <p id="profileFormError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                <div class="profile-form-actions">
+                    <button type="button" id="cancelProfileBtn" class="m3-btn m3-btn-ghost">
+                        <span>Cancel</span>
+                    </button>
+                    <button type="submit" id="saveProfileBtn" class="m3-btn m3-btn-primary">
+                        <span>Save Profile</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================
          ROOM / CHAT INFO SHEET
     ========================== -->
     <div id="roomInfoOverlay" class="sheet-overlay" aria-hidden="true">
@@ -648,6 +797,25 @@
             </div>
 
             <div class="sheet-body">
+                <!-- DM Peer Profile Block (Visible in DM mode) -->
+                <div id="sheetDmProfileBlock" class="sheet-block hidden">
+                    <div class="peer-profile-head">
+                        <span id="sheetDmAvatar" class="avatar avatar-lg" aria-hidden="true"></span>
+                        <div class="peer-profile-names">
+                            <p id="sheetDmDisplayName" class="peer-display-name">Registered account</p>
+                            <p id="sheetDmUsername" class="rail-dm-handle">@username</p>
+                        </div>
+                    </div>
+                    <p id="sheetDmBio" class="peer-bio hidden"></p>
+                    <a id="sheetDmSocialLink" class="peer-social-link hidden" href="#" target="_blank" rel="noopener noreferrer">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                        </svg>
+                        <span id="sheetDmSocialLabel"></span>
+                    </a>
+                </div>
+
                 <div id="sheetRoomCodeBlock" class="sheet-block">
                     <p class="rail-label">Room code</p>
                     <div class="room-code-box">
