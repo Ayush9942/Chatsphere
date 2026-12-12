@@ -247,12 +247,25 @@
                                     </button>
                                 </div>
 
-                                <button type="button" id="enterRoom" class="m3-btn m3-btn-secondary enter-button">
-                                    <span>Enter Chat</span>
-                                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M5 12h14M13 5l7 7-7 7"></path>
-                                    </svg>
-                                </button>
+                                <div class="room-created-actions">
+                                    <button type="button" id="shareRoomLink" class="m3-btn m3-btn-tonal share-link-btn">
+                                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <circle cx="18" cy="5" r="3"></circle>
+                                            <circle cx="6" cy="12" r="3"></circle>
+                                            <circle cx="18" cy="19" r="3"></circle>
+                                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                        </svg>
+                                        <span id="shareRoomLinkLabel">Share Link</span>
+                                    </button>
+
+                                    <button type="button" id="enterRoom" class="m3-btn m3-btn-secondary enter-button">
+                                        <span>Enter Chat</span>
+                                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M5 12h14M13 5l7 7-7 7"></path>
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -424,9 +437,22 @@
                                         <span id="wsCopyCodeLabel">Copy</span>
                                     </button>
                                 </div>
-                                <button type="button" id="wsEnterRoom" class="m3-btn m3-btn-secondary enter-button ws-btn-compact">
-                                    <span>Enter Chat</span>
-                                </button>
+                                <div class="room-created-actions">
+                                    <button type="button" id="wsShareRoomLink" class="m3-btn m3-btn-tonal ws-btn-compact share-link-btn">
+                                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <circle cx="18" cy="5" r="3"></circle>
+                                            <circle cx="6" cy="12" r="3"></circle>
+                                            <circle cx="18" cy="19" r="3"></circle>
+                                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                        </svg>
+                                        <span id="wsShareRoomLinkLabel">Share</span>
+                                    </button>
+
+                                    <button type="button" id="wsEnterRoom" class="m3-btn m3-btn-secondary enter-button ws-btn-compact">
+                                        <span>Enter Chat</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -503,6 +529,16 @@
                         </div>
 
                         <div class="header-actions">
+                            <button type="button" id="wsShareRoomBtn" class="icon-btn hidden" aria-label="Share room link" title="Share room link">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="18" cy="5" r="3"></circle>
+                                    <circle cx="6" cy="12" r="3"></circle>
+                                    <circle cx="18" cy="19" r="3"></circle>
+                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                </svg>
+                            </button>
+
                             <button type="button" id="wsCopyRoomCodeBtn" class="icon-btn hidden" aria-label="Copy room code" title="Copy room code">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -569,12 +605,23 @@
                         <p class="rail-label">Active room</p>
                         <div class="rail-code-row">
                             <span id="railRoomCode" class="rail-code">------</span>
-                            <button type="button" id="railCopyCode" class="icon-btn-sm" aria-label="Copy room code" title="Copy room code">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                </svg>
-                            </button>
+                            <div class="rail-code-actions">
+                                <button type="button" id="railShareRoom" class="icon-btn-sm" aria-label="Share room link" title="Share room link">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="18" cy="5" r="3"></circle>
+                                        <circle cx="6" cy="12" r="3"></circle>
+                                        <circle cx="18" cy="19" r="3"></circle>
+                                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                    </svg>
+                                </button>
+                                <button type="button" id="railCopyCode" class="icon-btn-sm" aria-label="Copy room code" title="Copy room code">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                         <p class="rail-hint" id="railCapacityText">1 / 20 in room</p>
                     </div>
@@ -1140,9 +1187,21 @@
                     <p class="rail-label">Room code</p>
                     <div class="room-code-box">
                         <span id="sheetRoomCode" class="code-text">------</span>
-                        <button type="button" id="sheetCopyCode" class="m3-btn m3-btn-tonal-sm">
-                            <span>Copy</span>
-                        </button>
+                        <div class="sheet-code-actions">
+                            <button type="button" id="sheetShareRoom" class="m3-btn m3-btn-tonal-sm">
+                                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="18" cy="5" r="3"></circle>
+                                    <circle cx="6" cy="12" r="3"></circle>
+                                    <circle cx="18" cy="19" r="3"></circle>
+                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                </svg>
+                                <span>Share</span>
+                            </button>
+                            <button type="button" id="sheetCopyCode" class="m3-btn m3-btn-tonal-sm">
+                                <span>Copy</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1178,6 +1237,64 @@
                     <span id="sheetLeaveLabel">Leave room</span>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         ROOM INVITE LINK — GUEST NAME PROMPT
+    ========================== -->
+    <div id="inviteJoinOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet invite-join-sheet" role="dialog" aria-modal="true" aria-labelledby="inviteJoinTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="inviteJoinTitle">Join shared room</h3>
+                <button type="button" id="closeInviteJoin" class="icon-btn-sm" aria-label="Close room invite">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="invite-room-banner">
+                <span class="invite-room-label">Room</span>
+                <span id="inviteRoomBadge" class="code-text">------</span>
+            </div>
+
+            <p class="auth-intro">
+                Enter the showing name you want others to see in this room to join immediately.
+            </p>
+
+            <form id="inviteJoinForm" class="auth-form" novalidate>
+                <div class="form-field">
+                    <label for="inviteGuestName" class="field-label">Your showing name</label>
+                    <input
+                        type="text"
+                        id="inviteGuestName"
+                        class="m3-input"
+                        placeholder="e.g. Alex or nova_42"
+                        maxlength="24"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required
+                    >
+                    <p class="field-hint">Temporary guest name · disappears as soon as you leave.</p>
+                </div>
+
+                <p id="inviteJoinError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                <button type="submit" id="inviteJoinSubmit" class="m3-btn m3-btn-primary">
+                    <span>Join Room</span>
+                </button>
+            </form>
+
+            <div class="divider" role="separator">
+                <span>have an account?</span>
+            </div>
+
+            <button type="button" id="inviteSignInBtn" class="m3-btn m3-btn-tonal">
+                <span>Sign In to Join with Your Profile</span>
+            </button>
         </div>
     </div>
 

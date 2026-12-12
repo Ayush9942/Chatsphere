@@ -55,6 +55,8 @@ const wsRoomContainer = document.getElementById("wsRoomContainer");
 const wsGeneratedCode = document.getElementById("wsGeneratedCode");
 const wsCopyCode = document.getElementById("wsCopyCode");
 const wsCopyCodeLabel = document.getElementById("wsCopyCodeLabel");
+const wsShareRoomLink = document.getElementById("wsShareRoomLink");
+const wsShareRoomLinkLabel = document.getElementById("wsShareRoomLinkLabel");
 const wsEnterRoom = document.getElementById("wsEnterRoom");
 const wsRoomCode = document.getElementById("wsRoomCode");
 const wsJoinRoom = document.getElementById("wsJoinRoom");
@@ -72,6 +74,7 @@ const wsChatPeerStatus = document.getElementById("wsChatPeerStatus");
 const wsRoomHeaderInfo = document.getElementById("wsRoomHeaderInfo");
 const wsRoomHeading = document.getElementById("wsRoomHeading");
 const wsRoomStatus = document.getElementById("wsRoomStatus");
+const wsShareRoomBtn = document.getElementById("wsShareRoomBtn");
 const wsCopyRoomCodeBtn = document.getElementById("wsCopyRoomCodeBtn");
 const wsChatInfoBtn = document.getElementById("wsChatInfoBtn");
 const wsMessages = document.getElementById("wsMessages");
@@ -112,6 +115,8 @@ const roomContainer = document.getElementById("roomContainer");
 const generatedCode = document.getElementById("generatedCode");
 const copyCode = document.getElementById("copyCode");
 const copyCodeLabel = document.getElementById("copyCodeLabel");
+const shareRoomLink = document.getElementById("shareRoomLink");
+const shareRoomLinkLabel = document.getElementById("shareRoomLinkLabel");
 const joinError = document.getElementById("joinError");
 
 // Saved Rooms (Signed-In)
@@ -140,6 +145,7 @@ const roomInfoButton = document.getElementById("roomInfoButton");
 const railRoomMode = document.getElementById("railRoomMode");
 const railDmMode = document.getElementById("railDmMode");
 const railRoomCode = document.getElementById("railRoomCode");
+const railShareRoom = document.getElementById("railShareRoom");
 const railCopyCode = document.getElementById("railCopyCode");
 const railCapacityText = document.getElementById("railCapacityText");
 const railConnectionStatus = document.getElementById("railConnectionStatus");
@@ -170,6 +176,7 @@ const sheetDmSocialLink = document.getElementById("sheetDmSocialLink");
 const sheetDmSocialLabel = document.getElementById("sheetDmSocialLabel");
 const sheetRoomCodeBlock = document.getElementById("sheetRoomCodeBlock");
 const sheetRoomCode = document.getElementById("sheetRoomCode");
+const sheetShareRoom = document.getElementById("sheetShareRoom");
 const sheetCopyCode = document.getElementById("sheetCopyCode");
 const sheetConnectionStatus = document.getElementById("sheetConnectionStatus");
 const sheetCapacityRow = document.getElementById("sheetCapacityRow");
@@ -247,6 +254,16 @@ const setupUsernameInput = document.getElementById("setupUsernameInput");
 const setupDisplayNameInput = document.getElementById("setupDisplayNameInput");
 const setupUsernameError = document.getElementById("setupUsernameError");
 
+// Room Invite Join Modal Elements (Guests opening a shared room link)
+const inviteJoinOverlay = document.getElementById("inviteJoinOverlay");
+const closeInviteJoin = document.getElementById("closeInviteJoin");
+const inviteRoomBadge = document.getElementById("inviteRoomBadge");
+const inviteJoinForm = document.getElementById("inviteJoinForm");
+const inviteGuestName = document.getElementById("inviteGuestName");
+const inviteJoinError = document.getElementById("inviteJoinError");
+const inviteJoinSubmit = document.getElementById("inviteJoinSubmit");
+const inviteSignInBtn = document.getElementById("inviteSignInBtn");
+
 // Theme toggles & snackbar
 const themeToggles = document.querySelectorAll(".theme-toggle");
 const snackbar = document.getElementById("snackbar");
@@ -297,6 +314,30 @@ let messageCount = 0;
 let snackbarTimer = null;
 let viewerCurrentEntry = null;
 let currentUserDiscoverable = true;
+
+function extractInviteRoomCodeFromUrl() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get("room") || "").trim().toUpperCase();
+        return /^[A-Z0-9_-]{2,12}$/.test(raw) ? raw : null;
+    } catch (_err) {
+        return null;
+    }
+}
+
+function clearInviteParamFromUrl() {
+    try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("room")) {
+            url.searchParams.delete("room");
+            window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+    } catch (_err) {
+        // Ignore history restrictions in sandboxed contexts
+    }
+}
+
+let pendingInviteRoomCode = extractInviteRoomCodeFromUrl();
 
 function isSignedInWorkspace() {
     return Boolean(currentUserProfile);
@@ -514,10 +555,10 @@ function updateMessageCountDisplay() {
     }
 }
 
-async function copyTextToClipboard(text, feedbackEl) {
+async function copyTextToClipboard(text, feedbackEl, customSnackbarText = null) {
     try {
         await navigator.clipboard.writeText(text);
-        showSnackbar(`Room code ${text} copied`);
+        showSnackbar(customSnackbarText || `Room code ${text} copied`);
         if (feedbackEl) {
             const original = feedbackEl.textContent;
             feedbackEl.textContent = "Copied";
@@ -529,6 +570,39 @@ async function copyTextToClipboard(text, feedbackEl) {
         console.error("Failed to copy:", error);
         showSnackbar("Could not copy to clipboard");
     }
+}
+
+function buildRoomShareUrl(code) {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    const url = new URL(window.location.pathname || "/", window.location.origin);
+    url.searchParams.set("room", cleanCode);
+    return url.toString();
+}
+
+async function shareRoomInvite(code, feedbackEl = null) {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    if (!cleanCode) {
+        showSnackbar("Generate a room code first");
+        return;
+    }
+    const shareUrl = buildRoomShareUrl(cleanCode);
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+            await navigator.share({
+                title: `Join ChatSphere Room ${cleanCode}`,
+                text: `Join my ChatSphere room (${cleanCode})`,
+                url: shareUrl
+            });
+            return;
+        } catch (err) {
+            if (err && err.name === "AbortError") {
+                return;
+            }
+        }
+    }
+
+    await copyTextToClipboard(shareUrl, feedbackEl, "Room invite link copied");
 }
 
 function appendSystemMessage(text) {
@@ -650,6 +724,10 @@ function closeAuthModalDialog() {
     }
     authOverlay.classList.remove("open");
     authOverlay.setAttribute("aria-hidden", "true");
+
+    if (!currentUserProfile && !currentAuthUser && pendingInviteRoomCode && chatMode !== "room") {
+        openInviteJoinModal(pendingInviteRoomCode);
+    }
 }
 
 function setAuthFormMode(mode) {
@@ -1283,6 +1361,7 @@ function syncWorkspaceRightPaneUI() {
         const isDm = chatMode === "dm";
         wsPeerHeaderBtn.classList.toggle("hidden", !isDm);
         wsRoomHeaderInfo.classList.toggle("hidden", isDm);
+        if (wsShareRoomBtn) wsShareRoomBtn.classList.toggle("hidden", isDm);
         wsCopyRoomCodeBtn.classList.toggle("hidden", isDm);
     }
 }
@@ -1421,6 +1500,15 @@ async function onSignedInProfileReady(profile) {
         syncInboxPresenceListeners(threads);
         renderDmInbox();
     });
+
+    if (pendingInviteRoomCode) {
+        const invitedCode = pendingInviteRoomCode;
+        pendingInviteRoomCode = null;
+        closeInviteJoinModal(false);
+        clearInviteParamFromUrl();
+        await openRoomChat(invitedCode);
+        showSnackbar(`Joined room ${invitedCode}`);
+    }
 }
 
 function syncInboxPresenceListeners(threads) {
@@ -1818,15 +1906,40 @@ copyCode.addEventListener("click", () => {
     copyTextToClipboard(code, copyCodeLabel);
 });
 
+if (shareRoomLink) {
+    shareRoomLink.addEventListener("click", () => {
+        const code = generatedCode.textContent.trim();
+        shareRoomInvite(code, shareRoomLinkLabel);
+    });
+}
+
+if (railShareRoom) {
+    railShareRoom.addEventListener("click", () => {
+        if (currentRoom) shareRoomInvite(currentRoom);
+    });
+}
+
 if (railCopyCode) {
     railCopyCode.addEventListener("click", () => {
         if (currentRoom) copyTextToClipboard(currentRoom);
     });
 }
 
+if (sheetShareRoom) {
+    sheetShareRoom.addEventListener("click", () => {
+        if (currentRoom) shareRoomInvite(currentRoom, sheetShareRoom.querySelector("span"));
+    });
+}
+
 if (sheetCopyCode) {
     sheetCopyCode.addEventListener("click", () => {
         if (currentRoom) copyTextToClipboard(currentRoom, sheetCopyCode.querySelector("span"));
+    });
+}
+
+if (wsShareRoomBtn) {
+    wsShareRoomBtn.addEventListener("click", () => {
+        if (currentRoom) shareRoomInvite(currentRoom);
     });
 }
 
@@ -1888,6 +2001,13 @@ if (wsCopyCode) {
     });
 }
 
+if (wsShareRoomLink) {
+    wsShareRoomLink.addEventListener("click", () => {
+        const code = wsGeneratedCode.textContent.trim();
+        shareRoomInvite(code, wsShareRoomLinkLabel);
+    });
+}
+
 if (wsEnterRoom) {
     wsEnterRoom.addEventListener("click", async () => {
         const code = wsGeneratedCode.textContent.trim().toUpperCase();
@@ -1909,6 +2029,114 @@ if (wsJoinRoom && wsRoomCode) {
     wsRoomCode.addEventListener("input", () => {
         if (wsJoinError) wsJoinError.textContent = "";
         wsRoomCode.classList.remove("has-error");
+    });
+}
+
+
+// =========================
+// ROOM INVITE LINK — GUEST SHOWING NAME MODAL
+// =========================
+
+function openInviteJoinModal(code) {
+    if (!inviteJoinOverlay || !code) return;
+    if (inviteRoomBadge) inviteRoomBadge.textContent = code;
+    if (inviteJoinError) inviteJoinError.textContent = "";
+    if (inviteGuestName) {
+        inviteGuestName.classList.remove("has-error");
+        inviteGuestName.value = "";
+    }
+    inviteJoinOverlay.classList.add("open");
+    inviteJoinOverlay.setAttribute("aria-hidden", "false");
+    setTimeout(() => {
+        if (inviteGuestName) inviteGuestName.focus();
+    }, 60);
+}
+
+function closeInviteJoinModal(clearPending = false) {
+    if (!inviteJoinOverlay) return;
+    inviteJoinOverlay.classList.remove("open");
+    inviteJoinOverlay.setAttribute("aria-hidden", "true");
+    if (clearPending) {
+        pendingInviteRoomCode = null;
+        clearInviteParamFromUrl();
+    }
+}
+
+if (closeInviteJoin) {
+    closeInviteJoin.addEventListener("click", () => closeInviteJoinModal(true));
+}
+
+if (inviteJoinOverlay) {
+    inviteJoinOverlay.addEventListener("click", (event) => {
+        if (event.target === inviteJoinOverlay) closeInviteJoinModal(true);
+    });
+}
+
+if (inviteGuestName) {
+    inviteGuestName.addEventListener("input", () => {
+        if (inviteJoinError) inviteJoinError.textContent = "";
+        inviteGuestName.classList.remove("has-error");
+    });
+}
+
+if (inviteSignInBtn) {
+    inviteSignInBtn.addEventListener("click", () => {
+        closeInviteJoinModal(false);
+        openAuthModal("main");
+    });
+}
+
+if (inviteJoinForm) {
+    inviteJoinForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const targetRoom = pendingInviteRoomCode;
+        if (!targetRoom) {
+            closeInviteJoinModal(true);
+            return;
+        }
+
+        const rawName = String(inviteGuestName ? inviteGuestName.value : "").trim().replace(/\s+/g, " ");
+        if (rawName.length < 2 || rawName.length > 24) {
+            if (inviteJoinError) inviteJoinError.textContent = "Please enter a showing name (2–24 characters).";
+            if (inviteGuestName) {
+                inviteGuestName.classList.add("has-error");
+                inviteGuestName.focus();
+            }
+            return;
+        }
+
+        if (inviteJoinSubmit) inviteJoinSubmit.disabled = true;
+        try {
+            if (firebaseReady && isValidUsernameFormat(rawName)) {
+                try {
+                    const reservedByAccount = await isUsernameTakenByAccount(rawName);
+                    if (reservedByAccount) {
+                        if (inviteJoinError) {
+                            inviteJoinError.textContent = `@${rawName} belongs to a registered account. Pick another name or sign in.`;
+                        }
+                        if (inviteGuestName) {
+                            inviteGuestName.classList.add("has-error");
+                            inviteGuestName.focus();
+                        }
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("Could not verify guest invite name against registry:", err);
+                }
+            }
+
+            activeGuestUsername = rawName;
+            pendingInviteRoomCode = null;
+            clearInviteParamFromUrl();
+            closeInviteJoinModal(false);
+            await openRoomChat(targetRoom, {
+                username: rawName,
+                isGuest: true,
+                uid: null
+            });
+        } finally {
+            if (inviteJoinSubmit) inviteJoinSubmit.disabled = false;
+        }
     });
 }
 
@@ -2028,8 +2256,8 @@ function flushPendingRoomSeenReceipts() {
     socket.send(JSON.stringify({ type: "seen", messageIds: ids }));
 }
 
-async function openRoomChat(roomCodeValue) {
-    const identity = await resolveRoomIdentity();
+async function openRoomChat(roomCodeValue, explicitIdentity = null) {
+    const identity = explicitIdentity || await resolveRoomIdentity();
     if (!identity) return;
 
     cleanupActiveDmListeners();
@@ -2704,6 +2932,7 @@ document.addEventListener("keydown", (event) => {
         if (authOverlay && authOverlay.classList.contains("open")) closeAuthModalDialog();
         if (settingsOverlay && settingsOverlay.classList.contains("open")) closeSettingsModalDialog();
         if (userProfileOverlay && userProfileOverlay.classList.contains("open")) closeUserProfileViewer();
+        if (inviteJoinOverlay && inviteJoinOverlay.classList.contains("open")) closeInviteJoinModal(true);
     }
 });
 
@@ -2727,6 +2956,13 @@ async function bootstrap() {
                 currentUserProfile = null;
                 cleanupDmInboxSubscriptions();
                 renderAuthStateUI();
+                if (
+                    pendingInviteRoomCode &&
+                    chatMode !== "room" &&
+                    !(authOverlay && authOverlay.classList.contains("open"))
+                ) {
+                    openInviteJoinModal(pendingInviteRoomCode);
+                }
                 return;
             }
 
@@ -2755,6 +2991,9 @@ async function bootstrap() {
     } catch (error) {
         console.error("Firebase initialization error:", error);
         showSnackbar("Running in guest room mode (cloud sync unavailable)");
+        if (pendingInviteRoomCode && chatMode !== "room") {
+            openInviteJoinModal(pendingInviteRoomCode);
+        }
     }
 }
 

@@ -2722,6 +2722,63 @@ body.workspace-active {
 }
 
 /* ==========================================================================
+   Room Share Link Actions & Guest Invite Join Modal
+   ========================================================================== */
+.room-created-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.room-created-actions .enter-button {
+    margin-top: 0;
+}
+
+.share-link-btn {
+    padding-left: 14px;
+    padding-right: 14px;
+    white-space: nowrap;
+}
+
+.rail-code-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.sheet-code-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.invite-join-sheet {
+    max-width: 420px;
+}
+
+.invite-room-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--md-outline);
+}
+
+.invite-room-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--md-on-surface-variant);
+}
+
+/* ==========================================================================
    Reduced Motion Compliance
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
