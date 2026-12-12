@@ -17,6 +17,7 @@ import {
     signUpWithUsernamePassword,
     logOutUser,
     setUserOnlineStatus,
+    setUserDiscoverable,
     searchRegisteredUsers,
     subscribeUserPresence,
     ensureDirectConversation,
@@ -37,7 +38,45 @@ import {
 // =========================
 
 const connectionScreen = document.getElementById("connectionScreen");
+const workspaceScreen = document.getElementById("workspaceScreen");
 const chatScreen = document.getElementById("chatScreen");
+
+// Signed-in Split-Pane Workspace Elements
+const wsSelfProfileBtn = document.getElementById("wsSelfProfileBtn");
+const wsSelfAvatar = document.getElementById("wsSelfAvatar");
+const wsSelfHandle = document.getElementById("wsSelfHandle");
+const openSettingsBtn = document.getElementById("openSettingsBtn");
+const wsDmSearchInput = document.getElementById("wsDmSearchInput");
+const wsDmSearchBtn = document.getElementById("wsDmSearchBtn");
+const wsDmSearchResults = document.getElementById("wsDmSearchResults");
+const wsDmInboxList = document.getElementById("wsDmInboxList");
+const wsCreateRoom = document.getElementById("wsCreateRoom");
+const wsRoomContainer = document.getElementById("wsRoomContainer");
+const wsGeneratedCode = document.getElementById("wsGeneratedCode");
+const wsCopyCode = document.getElementById("wsCopyCode");
+const wsCopyCodeLabel = document.getElementById("wsCopyCodeLabel");
+const wsEnterRoom = document.getElementById("wsEnterRoom");
+const wsRoomCode = document.getElementById("wsRoomCode");
+const wsJoinRoom = document.getElementById("wsJoinRoom");
+const wsJoinError = document.getElementById("wsJoinError");
+const wsSavedRoomsBlock = document.getElementById("wsSavedRoomsBlock");
+const wsSavedRoomsList = document.getElementById("wsSavedRoomsList");
+
+const wsEmptyState = document.getElementById("wsEmptyState");
+const wsChatView = document.getElementById("wsChatView");
+const wsBackBtn = document.getElementById("wsBackBtn");
+const wsPeerHeaderBtn = document.getElementById("wsPeerHeaderBtn");
+const wsChatAvatar = document.getElementById("wsChatAvatar");
+const wsChatPeerName = document.getElementById("wsChatPeerName");
+const wsChatPeerStatus = document.getElementById("wsChatPeerStatus");
+const wsRoomHeaderInfo = document.getElementById("wsRoomHeaderInfo");
+const wsRoomHeading = document.getElementById("wsRoomHeading");
+const wsRoomStatus = document.getElementById("wsRoomStatus");
+const wsCopyRoomCodeBtn = document.getElementById("wsCopyRoomCodeBtn");
+const wsChatInfoBtn = document.getElementById("wsChatInfoBtn");
+const wsMessages = document.getElementById("wsMessages");
+const wsMessageInput = document.getElementById("wsMessageInput");
+const wsSendMessage = document.getElementById("wsSendMessage");
 
 // Topbar Auth & Profile
 const openAuthModalBtn = document.getElementById("openAuthModal");
@@ -143,9 +182,19 @@ const sheetClearChat = document.getElementById("sheetClearChat");
 const sheetLeaveRoom = document.getElementById("sheetLeaveRoom");
 const sheetLeaveLabel = document.getElementById("sheetLeaveLabel");
 
-// Edit Profile Modal Elements
-const profileOverlay = document.getElementById("profileOverlay");
-const closeProfileModal = document.getElementById("closeProfileModal");
+// Unified Settings Modal Elements (Signed-in Users)
+const settingsOverlay = document.getElementById("settingsOverlay");
+const closeSettingsModal = document.getElementById("closeSettingsModal");
+const settingsTabProfile = document.getElementById("settingsTabProfile");
+const settingsTabPreferences = document.getElementById("settingsTabPreferences");
+const settingsProfilePanel = document.getElementById("settingsProfilePanel");
+const settingsPreferencesPanel = document.getElementById("settingsPreferencesPanel");
+const settingsThemeDark = document.getElementById("settingsThemeDark");
+const settingsThemeLight = document.getElementById("settingsThemeLight");
+const settingsDiscoverableToggle = document.getElementById("settingsDiscoverableToggle");
+const settingsAccountMeta = document.getElementById("settingsAccountMeta");
+const settingsSignOutBtn = document.getElementById("settingsSignOutBtn");
+
 const profileForm = document.getElementById("profileForm");
 const profileAvatarPreview = document.getElementById("profileAvatarPreview");
 const profilePhotoFile = document.getElementById("profilePhotoFile");
@@ -161,6 +210,20 @@ const profileSocialLink = document.getElementById("profileSocialLink");
 const profileFormError = document.getElementById("profileFormError");
 const cancelProfileBtn = document.getElementById("cancelProfileBtn");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
+
+// Public User Profile Viewer Modal Elements
+const userProfileOverlay = document.getElementById("userProfileOverlay");
+const closeUserProfile = document.getElementById("closeUserProfile");
+const viewerAvatar = document.getElementById("viewerAvatar");
+const viewerDisplayName = document.getElementById("viewerDisplayName");
+const viewerUsername = document.getElementById("viewerUsername");
+const viewerPresence = document.getElementById("viewerPresence");
+const viewerBio = document.getElementById("viewerBio");
+const viewerSocialBlock = document.getElementById("viewerSocialBlock");
+const viewerSocialLink = document.getElementById("viewerSocialLink");
+const viewerSocialLabel = document.getElementById("viewerSocialLabel");
+const viewerMessageBtn = document.getElementById("viewerMessageBtn");
+const viewerEditSelfBtn = document.getElementById("viewerEditSelfBtn");
 
 // Auth Modal Elements
 const authOverlay = document.getElementById("authOverlay");
@@ -232,6 +295,20 @@ let pendingDmSeen = { dmId: null, ids: new Set(), updateThreadPreview: false };
 
 let messageCount = 0;
 let snackbarTimer = null;
+let viewerCurrentEntry = null;
+let currentUserDiscoverable = true;
+
+function isSignedInWorkspace() {
+    return Boolean(currentUserProfile);
+}
+
+function getActiveMessagesContainer() {
+    return isSignedInWorkspace() ? wsMessages : messages;
+}
+
+function getActiveComposerInput() {
+    return isSignedInWorkspace() ? wsMessageInput : messageInput;
+}
 
 
 // =========================
@@ -244,6 +321,12 @@ function applyTheme(theme) {
     themeToggles.forEach((btn) => {
         btn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
     });
+    if (settingsThemeDark && settingsThemeLight) {
+        settingsThemeDark.classList.toggle("active", !isLight);
+        settingsThemeDark.setAttribute("aria-pressed", String(!isLight));
+        settingsThemeLight.classList.toggle("active", isLight);
+        settingsThemeLight.setAttribute("aria-pressed", String(isLight));
+    }
 }
 
 function initTheme() {
@@ -449,23 +532,40 @@ async function copyTextToClipboard(text, feedbackEl) {
 }
 
 function appendSystemMessage(text) {
+    const container = getActiveMessagesContainer();
+    if (!container) return;
     const el = document.createElement("div");
     el.className = "system-message";
     el.textContent = text;
-    messages.appendChild(el);
-    messages.scrollTop = messages.scrollHeight;
+    container.appendChild(el);
+    container.scrollTop = container.scrollHeight;
 }
 
-function appendChatBubble({ id, text, direction, senderLabel, timeDate, tickStatus }) {
+function appendChatBubble({ id, text, direction, senderLabel, senderUsername = null, isGuestSender = false, timeDate, tickStatus }) {
+    const container = getActiveMessagesContainer();
+    if (!container) return { row: null, tickEl: null };
+
     const row = document.createElement("div");
     row.className = `message-row ${direction}`;
     if (id) row.dataset.messageId = id;
 
     if (senderLabel) {
-        const senderEl = document.createElement("span");
-        senderEl.className = "message-sender";
-        senderEl.textContent = senderLabel;
-        row.appendChild(senderEl);
+        if (senderUsername && !isGuestSender && isValidUsernameFormat(senderUsername)) {
+            const senderBtn = document.createElement("button");
+            senderBtn.type = "button";
+            senderBtn.className = "message-sender clickable";
+            senderBtn.textContent = senderLabel;
+            senderBtn.title = `View @${senderUsername}'s profile`;
+            senderBtn.addEventListener("click", () => {
+                openUserProfileViewer(senderUsername);
+            });
+            row.appendChild(senderBtn);
+        } else {
+            const senderEl = document.createElement("span");
+            senderEl.className = "message-sender";
+            senderEl.textContent = senderLabel;
+            row.appendChild(senderEl);
+        }
     }
 
     const bubble = document.createElement("div");
@@ -488,11 +588,11 @@ function appendChatBubble({ id, text, direction, senderLabel, timeDate, tickStat
     }
 
     row.appendChild(meta);
-    messages.appendChild(row);
+    container.appendChild(row);
 
     messageCount += 1;
     updateMessageCountDisplay();
-    messages.scrollTop = messages.scrollHeight;
+    container.scrollTop = container.scrollHeight;
 
     return { row, tickEl };
 }
@@ -738,9 +838,11 @@ usernameSetupForm.addEventListener("submit", async (event) => {
     }
 });
 
-signOutBtn.addEventListener("click", async () => {
+async function performSignOut() {
+    closeSettingsModalDialog();
+    closeUserProfileViewer();
     const prevLower = currentUserProfile ? currentUserProfile.usernameLower : null;
-    if (chatMode === "dm") {
+    if (chatMode) {
         leaveChat();
     }
     try {
@@ -750,7 +852,10 @@ signOutBtn.addEventListener("click", async () => {
         console.error("Sign out error:", error);
         showSnackbar("Could not sign out");
     }
-});
+}
+
+if (signOutBtn) signOutBtn.addEventListener("click", performSignOut);
+if (settingsSignOutBtn) settingsSignOutBtn.addEventListener("click", performSignOut);
 
 function formatAuthErrorMessage(error) {
     const code = error && error.code ? error.code : "";
@@ -777,8 +882,22 @@ function formatAuthErrorMessage(error) {
 
 
 // =========================
-// EDIT PROFILE MODAL (OPTIONAL CUSTOMIZATION)
+// UNIFIED SETTINGS MODAL (PROFILE, APPEARANCE, PRIVACY, ACCOUNT)
 // =========================
+
+function setSettingsTab(tab) {
+    const isProfile = tab === "profile";
+    if (settingsTabProfile) {
+        settingsTabProfile.classList.toggle("active", isProfile);
+        settingsTabProfile.setAttribute("aria-selected", String(isProfile));
+    }
+    if (settingsTabPreferences) {
+        settingsTabPreferences.classList.toggle("active", !isProfile);
+        settingsTabPreferences.setAttribute("aria-selected", String(!isProfile));
+    }
+    if (settingsProfilePanel) settingsProfilePanel.classList.toggle("hidden", !isProfile);
+    if (settingsPreferencesPanel) settingsPreferencesPanel.classList.toggle("hidden", isProfile);
+}
 
 function updateProfilePreviewUI() {
     const previewName = profileDisplayName.value.trim() || profileUsername.value.trim() || (currentUserProfile ? currentUserProfile.username : "User");
@@ -794,9 +913,17 @@ function updateBioCounter() {
     profileBioCount.textContent = `${len} / ${MAX_BIO_LENGTH}`;
 }
 
-function openProfileModal() {
-    if (!currentUserProfile || !profileOverlay) return;
+function updateDiscoverableSwitchUI(isDiscoverable) {
+    currentUserDiscoverable = Boolean(isDiscoverable);
+    if (settingsDiscoverableToggle) {
+        settingsDiscoverableToggle.setAttribute("aria-checked", String(currentUserDiscoverable));
+    }
+}
+
+async function openSettingsModal(initialTab = "profile") {
+    if (!currentUserProfile || !settingsOverlay) return;
     profileFormError.textContent = "";
+    setSettingsTab(initialTab);
 
     draftProfilePhotoUrl = currentUserProfile.photoUrl || "";
     profilePhotoUrl.value = draftProfilePhotoUrl.startsWith("https://") ? draftProfilePhotoUrl : "";
@@ -815,29 +942,79 @@ function openProfileModal() {
         profilePasswordLoginNote.classList.add("hidden");
     }
 
+    if (settingsAccountMeta) {
+        const providerLabel = currentUserProfile.authMethod === "password" ? "Username & Password" : "Google Account";
+        settingsAccountMeta.textContent = `Signed in as @${currentUserProfile.username} · ${providerLabel}`;
+    }
+
     updateProfilePreviewUI();
     updateBioCounter();
+    updateDiscoverableSwitchUI(currentUserDiscoverable);
 
-    profileOverlay.classList.add("open");
-    profileOverlay.setAttribute("aria-hidden", "false");
-    profileUsername.focus();
+    settingsOverlay.classList.add("open");
+    settingsOverlay.setAttribute("aria-hidden", "false");
+
+    // Sync live discoverable flag from public registry
+    getUsernameEntry(currentUserProfile.usernameLower)
+        .then((entry) => {
+            if (entry && typeof entry.discoverable === "boolean") {
+                updateDiscoverableSwitchUI(entry.discoverable);
+            }
+        })
+        .catch(() => {});
 }
 
-function closeProfileModalDialog() {
-    if (!profileOverlay) return;
-    profileOverlay.classList.remove("open");
-    profileOverlay.setAttribute("aria-hidden", "true");
+function closeSettingsModalDialog() {
+    if (!settingsOverlay) return;
+    settingsOverlay.classList.remove("open");
+    settingsOverlay.setAttribute("aria-hidden", "true");
 }
 
-if (openProfileBtn) openProfileBtn.addEventListener("click", openProfileModal);
-if (roomEditProfileBtn) roomEditProfileBtn.addEventListener("click", openProfileModal);
-if (closeProfileModal) closeProfileModal.addEventListener("click", closeProfileModalDialog);
-if (cancelProfileBtn) cancelProfileBtn.addEventListener("click", closeProfileModalDialog);
+if (openSettingsBtn) openSettingsBtn.addEventListener("click", () => openSettingsModal("profile"));
+if (openProfileBtn) openProfileBtn.addEventListener("click", () => openSettingsModal("profile"));
+if (roomEditProfileBtn) roomEditProfileBtn.addEventListener("click", () => openSettingsModal("profile"));
+if (closeSettingsModal) closeSettingsModal.addEventListener("click", closeSettingsModalDialog);
+if (cancelProfileBtn) cancelProfileBtn.addEventListener("click", closeSettingsModalDialog);
+if (settingsTabProfile) settingsTabProfile.addEventListener("click", () => setSettingsTab("profile"));
+if (settingsTabPreferences) settingsTabPreferences.addEventListener("click", () => setSettingsTab("preferences"));
 
-if (profileOverlay) {
-    profileOverlay.addEventListener("click", (event) => {
-        if (event.target === profileOverlay) {
-            closeProfileModalDialog();
+if (settingsOverlay) {
+    settingsOverlay.addEventListener("click", (event) => {
+        if (event.target === settingsOverlay) {
+            closeSettingsModalDialog();
+        }
+    });
+}
+
+if (settingsThemeDark) {
+    settingsThemeDark.addEventListener("click", () => {
+        applyTheme("dark");
+        localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    });
+}
+
+if (settingsThemeLight) {
+    settingsThemeLight.addEventListener("click", () => {
+        applyTheme("light");
+        localStorage.setItem(THEME_STORAGE_KEY, "light");
+    });
+}
+
+if (settingsDiscoverableToggle) {
+    settingsDiscoverableToggle.addEventListener("click", async () => {
+        if (!currentUserProfile || !firebaseReady) return;
+        const nextVal = !currentUserDiscoverable;
+        settingsDiscoverableToggle.disabled = true;
+        updateDiscoverableSwitchUI(nextVal);
+        try {
+            await setUserDiscoverable(currentUserProfile.usernameLower, nextVal);
+            showSnackbar(nextVal ? "Discoverable in username search" : "Hidden from username search");
+        } catch (err) {
+            updateDiscoverableSwitchUI(!nextVal);
+            console.error("Failed updating discoverable preference:", err);
+            showSnackbar("Could not update privacy setting");
+        } finally {
+            settingsDiscoverableToggle.disabled = false;
         }
     });
 }
@@ -933,7 +1110,7 @@ if (profileForm) {
             currentUserProfile = updated;
             renderAuthStateUI();
             renderDmInbox();
-            closeProfileModalDialog();
+            closeSettingsModalDialog();
 
             if (updated.username !== previousUsername) {
                 showSnackbar(`Profile updated · now @${updated.username}`);
@@ -950,37 +1127,222 @@ if (profileForm) {
 
 
 // =========================
-// AUTH STATE & PRESENCE SYNC
+// PUBLIC USER PROFILE VIEWER MODAL
 // =========================
+
+function renderViewerContent(entry) {
+    if (!entry) return;
+    const username = entry.username || "user";
+    const displayName = entry.displayName || username;
+    const isSelf = Boolean(currentUserProfile && entry.uid && entry.uid === currentUserProfile.uid);
+    const isOnline = Boolean(entry.isOnline);
+
+    renderAvatar(viewerAvatar, {
+        photoUrl: entry.photoUrl || "",
+        name: displayName
+    });
+    viewerDisplayName.textContent = displayName;
+    viewerUsername.textContent = `@${username}`;
+
+    if (viewerPresence) {
+        const dot = viewerPresence.querySelector(".status-dot");
+        const textEl = viewerPresence.querySelector(".status-text");
+        if (dot) dot.className = `status-dot ${isOnline ? "connected" : "disconnected"}`;
+        if (textEl) {
+            if (isOnline) textEl.textContent = "Online";
+            else if (entry.lastSeen) textEl.textContent = `Last seen ${formatTime(entry.lastSeen)}`;
+            else textEl.textContent = "Offline";
+        }
+    }
+
+    const cleanBio = String(entry.bio || "").trim();
+    if (cleanBio) {
+        viewerBio.textContent = cleanBio;
+        viewerBio.classList.remove("is-empty");
+    } else {
+        viewerBio.textContent = "No bio added yet.";
+        viewerBio.classList.add("is-empty");
+    }
+
+    const cleanSocial = String(entry.socialLink || "").trim();
+    if (cleanSocial && isValidSocialLink(cleanSocial)) {
+        applySafeSocialLink(viewerSocialLink, viewerSocialLabel, cleanSocial);
+        viewerSocialBlock.classList.remove("hidden");
+    } else {
+        applySafeSocialLink(viewerSocialLink, viewerSocialLabel, "");
+        viewerSocialBlock.classList.add("hidden");
+    }
+
+    const alreadyInDmWithUser = Boolean(
+        chatMode === "dm" && activeDm && entry.uid && activeDm.otherUid === entry.uid
+    );
+    const canMessage = Boolean(currentUserProfile && entry.uid && !isSelf && !alreadyInDmWithUser);
+    viewerMessageBtn.classList.toggle("hidden", !canMessage);
+    viewerEditSelfBtn.classList.toggle("hidden", !isSelf);
+}
+
+async function openUserProfileViewer(target) {
+    if (!userProfileOverlay || !target) return;
+
+    const initial = typeof target === "string"
+        ? { username: target.replace(/^@/, ""), displayName: target.replace(/^@/, "") }
+        : { ...target };
+
+    if (!initial.username) return;
+    viewerCurrentEntry = initial;
+    renderViewerContent(initial);
+
+    userProfileOverlay.classList.add("open");
+    userProfileOverlay.setAttribute("aria-hidden", "false");
+
+    if (!firebaseReady) return;
+
+    try {
+        const fresh = await getUsernameEntry(initial.username);
+        if (fresh) {
+            viewerCurrentEntry = fresh;
+            renderViewerContent(fresh);
+        }
+    } catch (err) {
+        console.warn("Could not fetch user profile details:", err);
+    }
+}
+
+function closeUserProfileViewer() {
+    if (!userProfileOverlay) return;
+    userProfileOverlay.classList.remove("open");
+    userProfileOverlay.setAttribute("aria-hidden", "true");
+    viewerCurrentEntry = null;
+}
+
+if (wsSelfProfileBtn) {
+    wsSelfProfileBtn.addEventListener("click", () => {
+        if (currentUserProfile) {
+            openUserProfileViewer({
+                ...currentUserProfile,
+                isOnline: true
+            });
+        }
+    });
+}
+
+if (closeUserProfile) closeUserProfile.addEventListener("click", closeUserProfileViewer);
+if (userProfileOverlay) {
+    userProfileOverlay.addEventListener("click", (event) => {
+        if (event.target === userProfileOverlay) closeUserProfileViewer();
+    });
+}
+
+if (viewerEditSelfBtn) {
+    viewerEditSelfBtn.addEventListener("click", () => {
+        closeUserProfileViewer();
+        openSettingsModal("profile");
+    });
+}
+
+if (viewerMessageBtn) {
+    viewerMessageBtn.addEventListener("click", async () => {
+        if (!currentUserProfile || !viewerCurrentEntry || !viewerCurrentEntry.uid) return;
+        viewerMessageBtn.disabled = true;
+        try {
+            const targetEntry = viewerCurrentEntry;
+            const dmDoc = await ensureDirectConversation(currentUserProfile, targetEntry);
+            closeUserProfileViewer();
+            openDirectMessageChat({
+                dmId: dmDoc.id,
+                otherUid: targetEntry.uid,
+                otherUsername: targetEntry.username,
+                otherDisplayName: targetEntry.displayName || targetEntry.username,
+                otherPhotoUrl: targetEntry.photoUrl || "",
+                otherBio: targetEntry.bio || "",
+                otherSocialLink: targetEntry.socialLink || ""
+            });
+        } catch (err) {
+            console.error("Failed opening DM from profile viewer:", err);
+            showSnackbar("Could not open direct message");
+        } finally {
+            viewerMessageBtn.disabled = false;
+        }
+    });
+}
+
+
+// =========================
+// AUTH STATE & WORKSPACE SWITCHING
+// =========================
+
+function syncWorkspaceRightPaneUI() {
+    if (!workspaceScreen || !isSignedInWorkspace()) return;
+    const hasActiveChat = chatMode === "dm" || chatMode === "room";
+
+    wsEmptyState.classList.toggle("hidden", hasActiveChat);
+    wsChatView.classList.toggle("hidden", !hasActiveChat);
+    workspaceScreen.classList.toggle("mobile-chat-open", hasActiveChat);
+
+    if (hasActiveChat) {
+        const isDm = chatMode === "dm";
+        wsPeerHeaderBtn.classList.toggle("hidden", !isDm);
+        wsRoomHeaderInfo.classList.toggle("hidden", isDm);
+        wsCopyRoomCodeBtn.classList.toggle("hidden", isDm);
+    }
+}
 
 function renderAuthStateUI() {
     const signedIn = Boolean(currentUserProfile);
 
-    openAuthModalBtn.classList.toggle("hidden", signedIn);
-    topbarUserArea.classList.toggle("hidden", !signedIn);
-
-    guestIdentityBlock.classList.toggle("hidden", signedIn);
-    signedInRoomNote.classList.toggle("hidden", !signedIn);
-
-    dmGuestPrompt.classList.toggle("hidden", signedIn);
-    dmAuthContent.classList.toggle("hidden", !signedIn);
-
+    // Toggle between Guest Landing/Chat vs Signed-In Split-Pane Workspace
     if (signedIn) {
+        connectionScreen.classList.add("hidden");
+        connectionScreen.style.display = "";
+        chatScreen.style.display = "none";
+        workspaceScreen.classList.remove("hidden");
+        document.body.classList.add("workspace-active");
+        document.body.classList.remove("chat-active");
+
         const displayLabel = currentUserProfile.displayName || currentUserProfile.username;
-        topbarDisplayName.textContent = displayLabel;
-        topbarUsername.textContent = `@${currentUserProfile.username}`;
-        signedInRoomHandle.textContent = `@${currentUserProfile.username}`;
-        renderAvatar(topbarAvatar, {
+        if (wsSelfHandle) wsSelfHandle.textContent = `@${currentUserProfile.username}`;
+        renderAvatar(wsSelfAvatar, {
             photoUrl: currentUserProfile.photoUrl,
             name: displayLabel
         });
-        renderAvatar(roomBannerAvatar, {
-            photoUrl: currentUserProfile.photoUrl,
-            name: displayLabel
-        });
+
+        // Keep legacy home elements synced safely
+        if (topbarDisplayName) topbarDisplayName.textContent = displayLabel;
+        if (topbarUsername) topbarUsername.textContent = `@${currentUserProfile.username}`;
+        if (signedInRoomHandle) signedInRoomHandle.textContent = `@${currentUserProfile.username}`;
+        renderAvatar(topbarAvatar, { photoUrl: currentUserProfile.photoUrl, name: displayLabel });
+        renderAvatar(roomBannerAvatar, { photoUrl: currentUserProfile.photoUrl, name: displayLabel });
+
+        syncWorkspaceRightPaneUI();
     } else {
+        workspaceScreen.classList.add("hidden");
+        workspaceScreen.classList.remove("mobile-chat-open");
+        document.body.classList.remove("workspace-active");
+
+        if (chatMode !== "room") {
+            connectionScreen.classList.remove("hidden");
+            connectionScreen.style.display = "block";
+            chatScreen.style.display = "none";
+        }
+
+        openAuthModalBtn.classList.remove("hidden");
+        topbarUserArea.classList.add("hidden");
+        guestIdentityBlock.classList.remove("hidden");
+        signedInRoomNote.classList.add("hidden");
+        dmGuestPrompt.classList.remove("hidden");
+        dmAuthContent.classList.add("hidden");
+
         savedRoomsBlock.classList.add("hidden");
         savedRoomsList.innerHTML = "";
+        if (wsSavedRoomsBlock) wsSavedRoomsBlock.classList.add("hidden");
+        if (wsSavedRoomsList) wsSavedRoomsList.innerHTML = "";
+        if (wsDmSearchResults) {
+            wsDmSearchResults.innerHTML = "";
+            wsDmSearchResults.classList.add("hidden");
+        }
+        if (wsDmInboxList) {
+            wsDmInboxList.innerHTML = '<p class="empty-hint">No direct messages yet. Search a username above to start chatting.</p>';
+        }
         dmSearchResults.innerHTML = "";
         dmSearchResults.classList.add("hidden");
         dmInboxList.innerHTML = '<p class="empty-hint">No direct messages yet. Search a username above to begin.</p>';
@@ -991,33 +1353,41 @@ async function refreshSavedRoomsUI() {
     if (!currentUserProfile) return;
     try {
         const rooms = await loadSavedRooms(currentUserProfile.uid);
-        if (!rooms.length) {
-            savedRoomsBlock.classList.add("hidden");
-            savedRoomsList.innerHTML = "";
-            return;
-        }
-        savedRoomsBlock.classList.remove("hidden");
-        savedRoomsList.innerHTML = "";
+        const targets = [
+            { block: wsSavedRoomsBlock, list: wsSavedRoomsList },
+            { block: savedRoomsBlock, list: savedRoomsList }
+        ];
 
-        rooms.forEach((room) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "saved-room-row";
+        targets.forEach(({ block, list }) => {
+            if (!block || !list) return;
+            if (!rooms.length) {
+                block.classList.add("hidden");
+                list.innerHTML = "";
+                return;
+            }
+            block.classList.remove("hidden");
+            list.innerHTML = "";
 
-            const codeSpan = document.createElement("span");
-            codeSpan.className = "saved-room-code";
-            codeSpan.textContent = room.roomCode;
+            rooms.forEach((room) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "saved-room-row";
 
-            const previewSpan = document.createElement("span");
-            previewSpan.className = "saved-room-preview";
-            previewSpan.textContent = room.lastMessageText || "Saved room";
+                const codeSpan = document.createElement("span");
+                codeSpan.className = "saved-room-code";
+                codeSpan.textContent = room.roomCode;
 
-            btn.appendChild(codeSpan);
-            btn.appendChild(previewSpan);
-            btn.addEventListener("click", () => {
-                openRoomChat(room.roomCode);
+                const previewSpan = document.createElement("span");
+                previewSpan.className = "saved-room-preview";
+                previewSpan.textContent = room.lastMessageText || "Saved room";
+
+                btn.appendChild(codeSpan);
+                btn.appendChild(previewSpan);
+                btn.addEventListener("click", () => {
+                    openRoomChat(room.roomCode);
+                });
+                list.appendChild(btn);
             });
-            savedRoomsList.appendChild(btn);
         });
     } catch (error) {
         console.error("Failed loading saved rooms:", error);
@@ -1084,13 +1454,15 @@ function syncInboxPresenceListeners(threads) {
 
 function renderDmInbox() {
     if (!currentUserProfile) return;
-    dmInboxList.innerHTML = "";
+    const container = wsDmInboxList || dmInboxList;
+    if (!container) return;
+    container.innerHTML = "";
 
     if (!latestDmThreads.length) {
         const empty = document.createElement("p");
         empty.className = "empty-hint";
-        empty.textContent = "No direct messages yet. Search a username above to begin.";
-        dmInboxList.appendChild(empty);
+        empty.textContent = "No direct messages yet. Search a username above to start chatting.";
+        container.appendChild(empty);
         return;
     }
 
@@ -1108,7 +1480,8 @@ function renderDmInbox() {
 
         const rowBtn = document.createElement("button");
         rowBtn.type = "button";
-        rowBtn.className = "dm-thread-row";
+        const isActive = chatMode === "dm" && activeDm && activeDm.id === thread.id;
+        rowBtn.className = isActive ? "dm-thread-row active" : "dm-thread-row";
 
         const avatarEl = document.createElement("span");
         avatarEl.className = "avatar avatar-md";
@@ -1181,7 +1554,7 @@ function renderDmInbox() {
             });
         });
 
-        dmInboxList.appendChild(rowBtn);
+        container.appendChild(rowBtn);
     });
 }
 
@@ -1211,18 +1584,19 @@ window.addEventListener("pagehide", () => {
 // DM USERNAME SEARCH
 // =========================
 
-async function runUsernameSearch() {
+async function runUsernameSearch(inputEl = wsDmSearchInput, resultsEl = wsDmSearchResults, btnEl = wsDmSearchBtn) {
     if (!currentUserProfile) {
         openAuthModal("main");
         return;
     }
-    const term = dmSearchInput.value.trim();
-    dmSearchBtn.disabled = true;
+    if (!inputEl || !resultsEl) return;
+    const term = inputEl.value.trim();
+    if (btnEl) btnEl.disabled = true;
 
     try {
         const users = await searchRegisteredUsers(term, currentUserProfile.uid);
-        dmSearchResults.innerHTML = "";
-        dmSearchResults.classList.remove("hidden");
+        resultsEl.innerHTML = "";
+        resultsEl.classList.remove("hidden");
 
         if (!users.length) {
             const empty = document.createElement("p");
@@ -1230,13 +1604,21 @@ async function runUsernameSearch() {
             empty.textContent = term
                 ? `No registered users found matching "${term}".`
                 : "No other registered users yet.";
-            dmSearchResults.appendChild(empty);
+            resultsEl.appendChild(empty);
             return;
         }
 
         users.forEach((userEntry) => {
             const row = document.createElement("div");
             row.className = "dm-user-row";
+
+            const identityBtn = document.createElement("button");
+            identityBtn.type = "button";
+            identityBtn.className = "dm-user-identity-btn";
+            identityBtn.title = `View @${userEntry.username}'s profile`;
+            identityBtn.addEventListener("click", () => {
+                openUserProfileViewer(userEntry);
+            });
 
             const avatarEl = document.createElement("span");
             avatarEl.className = "avatar avatar-md";
@@ -1282,6 +1664,9 @@ async function runUsernameSearch() {
             info.appendChild(top);
             info.appendChild(sub);
 
+            identityBtn.appendChild(avatarEl);
+            identityBtn.appendChild(info);
+
             const actionBtn = document.createElement("button");
             actionBtn.type = "button";
             actionBtn.className = "m3-btn m3-btn-tonal-sm";
@@ -1290,6 +1675,8 @@ async function runUsernameSearch() {
                 actionBtn.disabled = true;
                 try {
                     const dmDoc = await ensureDirectConversation(currentUserProfile, userEntry);
+                    resultsEl.classList.add("hidden");
+                    inputEl.value = "";
                     openDirectMessageChat({
                         dmId: dmDoc.id,
                         otherUid: userEntry.uid,
@@ -1307,26 +1694,45 @@ async function runUsernameSearch() {
                 }
             });
 
-            row.appendChild(avatarEl);
-            row.appendChild(info);
+            row.appendChild(identityBtn);
             row.appendChild(actionBtn);
-            dmSearchResults.appendChild(row);
+            resultsEl.appendChild(row);
         });
     } catch (error) {
         console.error("Username search failed:", error);
         showSnackbar("Could not search usernames");
     } finally {
-        dmSearchBtn.disabled = false;
+        if (btnEl) btnEl.disabled = false;
     }
 }
 
-dmSearchBtn.addEventListener("click", runUsernameSearch);
-dmSearchInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        event.preventDefault();
-        runUsernameSearch();
-    }
-});
+if (wsDmSearchBtn) {
+    wsDmSearchBtn.addEventListener("click", () => runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn));
+}
+if (wsDmSearchInput) {
+    wsDmSearchInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            runUsernameSearch(wsDmSearchInput, wsDmSearchResults, wsDmSearchBtn);
+        }
+    });
+    wsDmSearchInput.addEventListener("input", () => {
+        if (!wsDmSearchInput.value.trim() && wsDmSearchResults) {
+            wsDmSearchResults.classList.add("hidden");
+        }
+    });
+}
+if (dmSearchBtn) {
+    dmSearchBtn.addEventListener("click", () => runUsernameSearch(dmSearchInput, dmSearchResults, dmSearchBtn));
+}
+if (dmSearchInput) {
+    dmSearchInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            runUsernameSearch(dmSearchInput, dmSearchResults, dmSearchBtn);
+        }
+    });
+}
 
 
 // =========================
@@ -1396,13 +1802,12 @@ async function resolveRoomIdentity() {
     };
 }
 
-createRoom.addEventListener("click", () => {
-    const code = Math.random()
-        .toString(36)
-        .substring(2, 8)
-        .toUpperCase();
+function generateRandomRoomCode() {
+    return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
 
-    generatedCode.textContent = code;
+createRoom.addEventListener("click", () => {
+    generatedCode.textContent = generateRandomRoomCode();
     roomContainer.classList.add("visible");
     clearJoinError();
 });
@@ -1425,6 +1830,12 @@ if (sheetCopyCode) {
     });
 }
 
+if (wsCopyRoomCodeBtn) {
+    wsCopyRoomCodeBtn.addEventListener("click", () => {
+        if (currentRoom) copyTextToClipboard(currentRoom);
+    });
+}
+
 enterRoom.addEventListener("click", async () => {
     const code = generatedCode.textContent.trim().toUpperCase();
     if (!code) {
@@ -1434,26 +1845,72 @@ enterRoom.addEventListener("click", async () => {
     await openRoomChat(code);
 });
 
-async function handleJoinRoom() {
-    const code = roomCode.value.trim().toUpperCase();
+async function handleJoinRoomFrom(inputEl, errorEl) {
+    const code = inputEl.value.trim().toUpperCase();
     if (!code) {
-        showJoinError("Please enter a room code to join.");
+        if (errorEl) errorEl.textContent = "Please enter a room code to join.";
+        inputEl.classList.add("has-error");
+        inputEl.focus();
         return;
     }
     if (!/^[A-Z0-9_-]{2,12}$/.test(code)) {
-        showJoinError("Room codes use 2–12 letters or numbers.");
+        if (errorEl) errorEl.textContent = "Room codes use 2–12 letters or numbers.";
+        inputEl.classList.add("has-error");
+        inputEl.focus();
         return;
     }
-    clearJoinError();
+    if (errorEl) errorEl.textContent = "";
+    inputEl.classList.remove("has-error");
     await openRoomChat(code);
 }
 
-joinRoom.addEventListener("click", handleJoinRoom);
+joinRoom.addEventListener("click", () => handleJoinRoomFrom(roomCode, joinError));
 roomCode.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
-        handleJoinRoom();
+        handleJoinRoomFrom(roomCode, joinError);
     }
 });
+
+// Workspace Sidebar Room Controls (Signed-In)
+if (wsCreateRoom) {
+    wsCreateRoom.addEventListener("click", () => {
+        wsGeneratedCode.textContent = generateRandomRoomCode();
+        wsRoomContainer.classList.add("visible");
+        if (wsJoinError) wsJoinError.textContent = "";
+        if (wsRoomCode) wsRoomCode.classList.remove("has-error");
+    });
+}
+
+if (wsCopyCode) {
+    wsCopyCode.addEventListener("click", () => {
+        const code = wsGeneratedCode.textContent.trim();
+        if (code) copyTextToClipboard(code, wsCopyCodeLabel);
+    });
+}
+
+if (wsEnterRoom) {
+    wsEnterRoom.addEventListener("click", async () => {
+        const code = wsGeneratedCode.textContent.trim().toUpperCase();
+        if (!code) {
+            showSnackbar("Generate a room code first");
+            return;
+        }
+        await openRoomChat(code);
+    });
+}
+
+if (wsJoinRoom && wsRoomCode) {
+    wsJoinRoom.addEventListener("click", () => handleJoinRoomFrom(wsRoomCode, wsJoinError));
+    wsRoomCode.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            handleJoinRoomFrom(wsRoomCode, wsJoinError);
+        }
+    });
+    wsRoomCode.addEventListener("input", () => {
+        if (wsJoinError) wsJoinError.textContent = "";
+        wsRoomCode.classList.remove("has-error");
+    });
+}
 
 
 // =========================
@@ -1479,15 +1936,27 @@ function renderParticipantsLists() {
             const li = document.createElement("li");
             li.className = "participant-item";
 
-            const left = document.createElement("span");
-            left.className = "participant-name";
-
             const dot = document.createElement("span");
             dot.className = "status-dot connected";
             dot.setAttribute("aria-hidden", "true");
 
             const name = document.createElement("span");
             name.textContent = p.isGuest ? p.username : `@${p.username}`;
+
+            let left;
+            if (!p.isGuest && isValidUsernameFormat(p.username)) {
+                left = document.createElement("button");
+                left.type = "button";
+                left.className = "participant-id-btn";
+                left.title = `View @${p.username}'s profile`;
+                left.addEventListener("click", () => {
+                    closeSheet();
+                    openUserProfileViewer(p.username);
+                });
+            } else {
+                left = document.createElement("span");
+                left.className = "participant-name";
+            }
 
             left.appendChild(dot);
             left.appendChild(name);
@@ -1518,13 +1987,15 @@ function updateRoomConnectionUI(state) {
     };
     const label = labels[state] || "Disconnected";
 
-    if (connectionStatus) {
-        connectionStatus.dataset.state = state;
-        const dot = connectionStatus.querySelector(".status-dot");
-        const textEl = connectionStatus.querySelector(".status-label");
+    const statusTargets = [connectionStatus, wsRoomStatus];
+    statusTargets.forEach((el) => {
+        if (!el) return;
+        el.dataset.state = state;
+        const dot = el.querySelector(".status-dot");
+        const textEl = el.querySelector(".status-label");
         if (dot) dot.className = `status-dot ${state}`;
         if (textEl) textEl.textContent = label;
-    }
+    });
 
     if (railConnectionStatus) {
         const dot = railConnectionStatus.querySelector(".status-dot");
@@ -1569,10 +2040,17 @@ async function openRoomChat(roomCodeValue) {
     roomMessageElements.clear();
     pendingRoomSeenIds.clear();
 
-    connectionScreen.style.display = "none";
-    chatScreen.style.display = "flex";
-    document.body.classList.add("chat-active");
-    window.scrollTo(0, 0);
+    if (isSignedInWorkspace()) {
+        syncWorkspaceRightPaneUI();
+        renderDmInbox();
+        if (wsRoomHeading) wsRoomHeading.textContent = `Room ${roomCodeValue}`;
+    } else {
+        connectionScreen.classList.add("hidden");
+        connectionScreen.style.display = "none";
+        chatScreen.style.display = "flex";
+        document.body.classList.add("chat-active");
+        window.scrollTo(0, 0);
+    }
 
     // Switch rail & sheet into Room Mode
     chatHeaderAvatar.classList.add("hidden");
@@ -1593,7 +2071,8 @@ async function openRoomChat(roomCodeValue) {
     railRoomCode.textContent = roomCodeValue;
     sheetRoomCode.textContent = roomCodeValue;
 
-    messages.innerHTML = "";
+    const activeMsgs = getActiveMessagesContainer();
+    if (activeMsgs) activeMsgs.innerHTML = "";
     messageCount = 0;
     updateMessageCountDisplay();
 
@@ -1608,6 +2087,8 @@ async function openRoomChat(roomCodeValue) {
                         text: m.text,
                         direction: m.isSelf ? "sent" : "received",
                         senderLabel: m.isSelf ? null : (m.isGuest ? `${m.senderUsername} · Guest` : `@${m.senderUsername}`),
+                        senderUsername: m.isSelf ? null : m.senderUsername,
+                        isGuestSender: Boolean(m.isGuest),
                         timeDate: m.createdAt,
                         tickStatus: m.isSelf ? "delivered" : null
                     });
@@ -1626,7 +2107,8 @@ async function openRoomChat(roomCodeValue) {
 
     renderParticipantsLists();
     updateRoomConnectionUI("connecting");
-    messageInput.focus();
+    const activeInput = getActiveComposerInput();
+    if (activeInput) activeInput.focus();
     connectToRoomSocket(roomCodeValue, identity);
 }
 
@@ -1734,6 +2216,8 @@ function connectToRoomSocket(roomCodeValue, identity) {
                 text: data.text,
                 direction: "received",
                 senderLabel,
+                senderUsername: data.sender || null,
+                isGuestSender: Boolean(data.isGuest),
                 timeDate: data.timestamp ? new Date(data.timestamp) : new Date()
             });
 
@@ -1820,13 +2304,14 @@ function updateDmPresenceUI(presenceData) {
         label = `Last seen ${formatTime(presenceData.lastSeen)}`;
     }
 
-    if (connectionStatus) {
-        connectionStatus.dataset.state = state;
-        const dot = connectionStatus.querySelector(".status-dot");
-        const textEl = connectionStatus.querySelector(".status-label");
+    [connectionStatus, wsChatPeerStatus].forEach((el) => {
+        if (!el) return;
+        el.dataset.state = state;
+        const dot = el.querySelector(".status-dot");
+        const textEl = el.querySelector(".status-label");
         if (dot) dot.className = `status-dot ${state}`;
         if (textEl) textEl.textContent = label;
-    }
+    });
 
     if (railDmPresence) {
         const dot = railDmPresence.querySelector(".status-dot");
@@ -1843,6 +2328,11 @@ function updateDmPresenceUI(presenceData) {
 function updateDmPeerProfileUI({ username, displayName, photoUrl = "", bio = "", socialLink = "" }) {
     const cleanName = displayName || username;
     const handleStr = `@${username}`;
+
+    if (wsChatPeerName) {
+        wsChatPeerName.textContent = cleanName !== username ? `${cleanName} · ${handleStr}` : handleStr;
+    }
+    renderAvatar(wsChatAvatar, { photoUrl, name: cleanName });
 
     chatRoomHeading.textContent = cleanName !== username ? cleanName : handleStr;
     renderAvatar(chatHeaderAvatar, { photoUrl, name: cleanName });
@@ -1896,28 +2386,23 @@ function openDirectMessageChat({
 
     chatMode = "dm";
     currentRoom = null;
-    activeDm = { id: dmId, otherUid, otherUsername, otherDisplayName };
+    activeDm = {
+        id: dmId,
+        otherUid,
+        otherUsername,
+        otherDisplayName: otherDisplayName || otherUsername,
+        peerData: {
+            uid: otherUid,
+            username: otherUsername,
+            displayName: otherDisplayName || otherUsername,
+            photoUrl: otherPhotoUrl,
+            bio: otherBio,
+            socialLink: otherSocialLink
+        }
+    };
 
-    connectionScreen.style.display = "none";
-    chatScreen.style.display = "flex";
-    document.body.classList.add("chat-active");
-    window.scrollTo(0, 0);
-
-    // Switch rail & sheet into DM Mode
-    chatHeaderAvatar.classList.remove("hidden");
-    railRoomMode.classList.add("hidden");
-    railDmMode.classList.remove("hidden");
-    railReconnectBtn.classList.add("hidden");
-    railClearChat.classList.add("hidden");
-    railLeaveLabel.textContent = "Back to chats";
-
-    sheetDmProfileBlock.classList.remove("hidden");
-    sheetRoomCodeBlock.classList.add("hidden");
-    sheetCapacityRow.classList.add("hidden");
-    sheetParticipantsBlock.classList.add("hidden");
-    sheetReconnectBtn.classList.add("hidden");
-    sheetClearChat.classList.add("hidden");
-    sheetLeaveLabel.textContent = "Back to chats";
+    syncWorkspaceRightPaneUI();
+    renderDmInbox();
 
     updateDmPeerProfileUI({
         username: otherUsername,
@@ -1927,7 +2412,8 @@ function openDirectMessageChat({
         socialLink: otherSocialLink
     });
 
-    messages.innerHTML = "";
+    const activeMsgs = getActiveMessagesContainer();
+    if (activeMsgs) activeMsgs.innerHTML = "";
     messageCount = 0;
     updateMessageCountDisplay();
     updateDmPresenceUI(null);
@@ -1935,6 +2421,9 @@ function openDirectMessageChat({
     // Subscribe to peer's live online status & public profile fields
     dmPeerPresenceUnsubscribe = subscribeUserPresence(otherUsername.toLowerCase(), (presenceData) => {
         if (presenceData) {
+            if (activeDm && activeDm.id === dmId) {
+                activeDm.peerData = presenceData;
+            }
             updateDmPeerProfileUI({
                 username: presenceData.username || otherUsername,
                 displayName: presenceData.displayName || otherDisplayName || otherUsername,
@@ -1948,7 +2437,8 @@ function openDirectMessageChat({
 
     // Subscribe to DM messages in real time
     dmMessagesUnsubscribe = subscribeDmMessages(dmId, (msgList) => {
-        messages.innerHTML = "";
+        const container = getActiveMessagesContainer();
+        if (container) container.innerHTML = "";
         messageCount = 0;
 
         if (!msgList.length) {
@@ -1997,7 +2487,27 @@ function openDirectMessageChat({
         }
     });
 
-    messageInput.focus();
+    const activeInput = getActiveComposerInput();
+    if (activeInput) activeInput.focus();
+}
+
+// Clickable DM Peer Header & Info Button in Workspace
+if (wsPeerHeaderBtn) {
+    wsPeerHeaderBtn.addEventListener("click", () => {
+        if (chatMode === "dm" && activeDm) {
+            openUserProfileViewer(activeDm.peerData || activeDm.otherUsername);
+        }
+    });
+}
+
+if (wsChatInfoBtn) {
+    wsChatInfoBtn.addEventListener("click", () => {
+        if (chatMode === "dm" && activeDm) {
+            openUserProfileViewer(activeDm.peerData || activeDm.otherUsername);
+        } else if (chatMode === "room") {
+            openSheet();
+        }
+    });
 }
 
 
@@ -2006,12 +2516,14 @@ function openDirectMessageChat({
 // =========================
 
 async function send() {
-    const text = messageInput.value.trim();
+    const inputEl = getActiveComposerInput();
+    if (!inputEl) return;
+    const text = inputEl.value.trim();
     if (!text) return;
 
     if (chatMode === "dm" && activeDm && currentUserProfile) {
-        messageInput.value = "";
-        messageInput.focus();
+        inputEl.value = "";
+        inputEl.focus();
         try {
             await sendDirectMessage(activeDm.id, currentUserProfile, text);
         } catch (error) {
@@ -2049,8 +2561,8 @@ async function send() {
         });
         roomMessageElements.set(msgId, rendered);
 
-        messageInput.value = "";
-        messageInput.focus();
+        inputEl.value = "";
+        inputEl.focus();
 
         // Save room message ONLY for signed-in users; guests hold zero data
         if (currentUserProfile && currentRoom) {
@@ -2070,6 +2582,15 @@ messageInput.addEventListener("keydown", (event) => {
         send();
     }
 });
+
+if (wsSendMessage) wsSendMessage.addEventListener("click", send);
+if (wsMessageInput) {
+    wsMessageInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            send();
+        }
+    });
+}
 
 
 // =========================
@@ -2094,30 +2615,35 @@ function leaveChat() {
     roomMessageElements.clear();
     pendingRoomSeenIds.clear();
 
-    // Immediately wipe guest identity from memory on exit so guests leave zero trace
-    if (!currentUserProfile) {
-        activeGuestUsername = null;
-        guestUsernameInput.value = "";
-        messages.innerHTML = "";
+    if (isSignedInWorkspace()) {
+        if (wsMessages) wsMessages.innerHTML = "";
+        syncWorkspaceRightPaneUI();
+        renderDmInbox();
+        if (wasRoom) refreshSavedRoomsUI();
+        return;
     }
 
+    // Immediately wipe guest identity from memory on exit so guests leave zero trace
+    activeGuestUsername = null;
+    guestUsernameInput.value = "";
+    messages.innerHTML = "";
+
     chatScreen.style.display = "none";
+    connectionScreen.classList.remove("hidden");
     connectionScreen.style.display = "block";
     document.body.classList.remove("chat-active");
     window.scrollTo(0, 0);
-
-    if (wasRoom && currentUserProfile) {
-        refreshSavedRoomsUI();
-    }
 }
 
 backButton.addEventListener("click", leaveChat);
+if (wsBackBtn) wsBackBtn.addEventListener("click", leaveChat);
 if (railLeaveBtn) railLeaveBtn.addEventListener("click", leaveChat);
 if (sheetLeaveRoom) sheetLeaveRoom.addEventListener("click", leaveChat);
 
 function clearLocalRoomView() {
     if (chatMode !== "room" || !currentRoom) return;
-    messages.innerHTML = "";
+    const activeMsgs = getActiveMessagesContainer();
+    if (activeMsgs) activeMsgs.innerHTML = "";
     messageCount = 0;
     roomMessageElements.clear();
     updateMessageCountDisplay();
@@ -2176,7 +2702,8 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
         if (roomInfoOverlay && roomInfoOverlay.classList.contains("open")) closeSheet();
         if (authOverlay && authOverlay.classList.contains("open")) closeAuthModalDialog();
-        if (profileOverlay && profileOverlay.classList.contains("open")) closeProfileModalDialog();
+        if (settingsOverlay && settingsOverlay.classList.contains("open")) closeSettingsModalDialog();
+        if (userProfileOverlay && userProfileOverlay.classList.contains("open")) closeUserProfileViewer();
     }
 });
 

@@ -337,9 +337,218 @@
         </div>
     </main>
 
+    <!-- =========================
+         SIGNED-IN SPLIT-PANE WORKSPACE
+         (Left: DMs + Rooms Below | Right: Active DM or Room Chat)
+    ========================== -->
+    <main class="ws-shell hidden" id="workspaceScreen" aria-label="ChatSphere workspace">
+        <div class="ws-glass-frame">
+
+            <!-- LEFT SIDEBAR: Search, DMs List, and Rooms Section Below -->
+            <aside class="ws-sidebar" aria-label="Direct messages and rooms">
+                <header class="ws-sidebar-header">
+                    <div class="brand-lockup">
+                        <div class="brand-icon-frame small">
+                            <img src="logo.png" alt="ChatSphere logo" class="brand-icon" referrerpolicy="no-referrer">
+                        </div>
+                        <span class="brand-wordmark">ChatSphere</span>
+                    </div>
+
+                    <div class="ws-header-controls">
+                        <button type="button" id="wsSelfProfileBtn" class="ws-self-chip" title="View your profile" aria-label="View your profile">
+                            <span id="wsSelfAvatar" class="avatar avatar-sm" aria-hidden="true"></span>
+                            <span id="wsSelfHandle" class="ws-self-handle">@user</span>
+                        </button>
+
+                        <button type="button" id="openSettingsBtn" class="icon-btn ws-settings-btn" aria-label="Open settings" title="Settings">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="ws-sidebar-scroll">
+                    <!-- Direct Messages Section -->
+                    <section class="ws-section" aria-label="Direct messages">
+                        <div class="ws-section-head">
+                            <h2 class="ws-section-title">Direct Messages</h2>
+                        </div>
+
+                        <div class="dm-search-row">
+                            <input
+                                type="search"
+                                id="wsDmSearchInput"
+                                class="m3-input"
+                                placeholder="Search @username..."
+                                maxlength="24"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Search username"
+                            >
+                            <button type="button" id="wsDmSearchBtn" class="m3-btn m3-btn-tonal-sm dm-search-btn">
+                                Search
+                            </button>
+                        </div>
+
+                        <div id="wsDmSearchResults" class="dm-results-list hidden" aria-live="polite"></div>
+
+                        <div id="wsDmInboxList" class="ws-dm-list" aria-live="polite">
+                            <p class="empty-hint">No direct messages yet. Search a username above to start chatting.</p>
+                        </div>
+                    </section>
+
+                    <div class="ws-section-divider" role="separator"></div>
+
+                    <!-- Rooms Section (Below DMs) -->
+                    <section class="ws-section ws-rooms-section" aria-label="Rooms">
+                        <div class="ws-section-head">
+                            <h2 class="ws-section-title">Rooms</h2>
+                            <span class="ws-section-meta">Up to 20 people</span>
+                        </div>
+
+                        <div class="action-block">
+                            <button type="button" id="wsCreateRoom" class="m3-btn m3-btn-primary ws-btn-compact">
+                                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14"></path>
+                                </svg>
+                                <span>Create Room</span>
+                            </button>
+
+                            <div id="wsRoomContainer" class="room-container ws-room-generated" aria-live="polite">
+                                <p class="field-label">Your room code</p>
+                                <div class="room-code-box">
+                                    <span id="wsGeneratedCode" class="code-text">ABC123</span>
+                                    <button type="button" id="wsCopyCode" class="m3-btn m3-btn-tonal-sm">
+                                        <span id="wsCopyCodeLabel">Copy</span>
+                                    </button>
+                                </div>
+                                <button type="button" id="wsEnterRoom" class="m3-btn m3-btn-secondary enter-button ws-btn-compact">
+                                    <span>Enter Chat</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="ws-join-row">
+                            <input
+                                type="text"
+                                id="wsRoomCode"
+                                class="m3-input code-input ws-code-input"
+                                placeholder="Room code"
+                                maxlength="12"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Room code"
+                            >
+                            <button type="button" id="wsJoinRoom" class="m3-btn m3-btn-tonal-sm ws-join-btn">
+                                Join
+                            </button>
+                        </div>
+                        <p id="wsJoinError" class="inline-error ws-join-error" role="alert" aria-live="polite"></p>
+
+                        <!-- Saved Rooms (Signed-In) -->
+                        <div id="wsSavedRoomsBlock" class="ws-saved-rooms hidden">
+                            <p class="rail-label">Saved rooms</p>
+                            <div id="wsSavedRoomsList" class="saved-rooms-list"></div>
+                        </div>
+                    </section>
+                </div>
+            </aside>
+
+            <!-- RIGHT MAIN PANE: Empty State OR Active DM / Room Chat -->
+            <section class="ws-main" aria-label="Active conversation">
+
+                <!-- Desktop/Tablet Empty State -->
+                <div id="wsEmptyState" class="ws-empty-state">
+                    <div class="ws-empty-card">
+                        <div class="hero-emblem ws-empty-emblem">
+                            <img src="logo.png" alt="ChatSphere Logo" class="logo" referrerpolicy="no-referrer">
+                        </div>
+                        <h2 class="ws-empty-title">Select a conversation</h2>
+                        <p class="ws-empty-desc">
+                            Choose a direct message on the left, search a username, or create and join a room below. Click any user's name to view their profile.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Active Conversation Surface (DM or Room) -->
+                <div id="wsChatView" class="ws-chat-view hidden">
+                    <header class="chat-header ws-chat-header">
+                        <button type="button" id="wsBackBtn" class="icon-btn back-button" aria-label="Back to conversations">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M19 12H5M12 19l-7-7 7-7"></path>
+                            </svg>
+                        </button>
+
+                        <!-- Clickable DM Peer Identity (Opens Peer Profile Viewer) -->
+                        <button type="button" id="wsPeerHeaderBtn" class="ws-peer-header-btn hidden" title="View user profile">
+                            <span id="wsChatAvatar" class="avatar avatar-md" aria-hidden="true"></span>
+                            <span class="chat-info">
+                                <span id="wsChatPeerName" class="ws-chat-title">User</span>
+                                <span id="wsChatPeerStatus" class="connection-status" data-state="disconnected">
+                                    <span class="status-dot disconnected" aria-hidden="true"></span>
+                                    <span class="status-label">Offline</span>
+                                </span>
+                            </span>
+                        </button>
+
+                        <!-- Room Header Identity -->
+                        <div id="wsRoomHeaderInfo" class="chat-info hidden">
+                            <h2 id="wsRoomHeading">Room</h2>
+                            <span id="wsRoomStatus" class="connection-status" data-state="connecting">
+                                <span class="status-dot connecting" aria-hidden="true"></span>
+                                <span class="status-label">Connecting</span>
+                            </span>
+                        </div>
+
+                        <div class="header-actions">
+                            <button type="button" id="wsCopyRoomCodeBtn" class="icon-btn hidden" aria-label="Copy room code" title="Copy room code">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
+
+                            <button type="button" id="wsChatInfoBtn" class="icon-btn" aria-label="Conversation details" aria-haspopup="dialog" title="Details">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <path d="M12 16v-4M12 8h.01"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </header>
+
+                    <section class="messages" id="wsMessages" aria-live="polite" aria-label="Message history"></section>
+
+                    <footer class="message-area">
+                        <div class="composer-shell">
+                            <input
+                                type="text"
+                                id="wsMessageInput"
+                                class="composer-input"
+                                placeholder="Write a message..."
+                                maxlength="2000"
+                                autocomplete="off"
+                                aria-label="Message text"
+                            >
+                            <button type="button" id="wsSendMessage" class="send-button" aria-label="Send message">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M22 2L11 13"></path>
+                                    <path d="M22 2L15 22l-4-9-9-4 20-7z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
 
     <!-- =========================
-         UNIFIED CHAT SCREEN (ROOMS + DMs)
+         GUEST CHAT SCREEN (ROOMS ONLY FOR GUESTS)
     ========================== -->
     <main class="chat-shell" id="chatScreen" aria-label="Chat conversation">
 
@@ -663,120 +872,231 @@
     </div>
 
     <!-- =========================
-         EDIT PROFILE MODAL (OPTIONAL CUSTOMIZATION)
+         UNIFIED SETTINGS MODAL (SIGNED-IN USERS)
     ========================== -->
-    <div id="profileOverlay" class="sheet-overlay" aria-hidden="true">
-        <div class="glass-sheet profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div id="settingsOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
             <div class="sheet-handle" aria-hidden="true"></div>
 
             <div class="sheet-header">
-                <h3 id="profileModalTitle">Edit profile</h3>
-                <button type="button" id="closeProfileModal" class="icon-btn-sm" aria-label="Close edit profile dialog">
+                <h3 id="settingsModalTitle">Settings</h3>
+                <button type="button" id="closeSettingsModal" class="icon-btn-sm" aria-label="Close settings">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M18 6L6 18M6 6l12 12"></path>
                     </svg>
                 </button>
             </div>
 
-            <form id="profileForm" class="auth-form" novalidate>
-                <!-- Optional Profile Photo -->
-                <div class="profile-photo-section">
-                    <div class="profile-photo-row">
-                        <span id="profileAvatarPreview" class="avatar avatar-xl" aria-hidden="true"></span>
-                        <div class="profile-photo-controls">
-                            <p class="field-label">Profile photo <span class="optional-tag">optional</span></p>
-                            <div class="profile-photo-buttons">
-                                <input type="file" id="profilePhotoFile" accept="image/*" class="hidden">
-                                <button type="button" id="uploadProfilePhotoBtn" class="m3-btn m3-btn-tonal-sm">
-                                    Upload photo
-                                </button>
-                                <button type="button" id="removeProfilePhotoBtn" class="m3-btn-topbar-ghost hidden">
-                                    Remove
-                                </button>
+            <!-- Settings Navigation Tabs -->
+            <div class="segmented-control compact" role="tablist" aria-label="Settings sections">
+                <button type="button" role="tab" id="settingsTabProfile" class="segment-btn active" aria-selected="true">Profile</button>
+                <button type="button" role="tab" id="settingsTabPreferences" class="segment-btn" aria-selected="false">Preferences & Account</button>
+            </div>
+
+            <!-- TAB 1: PROFILE SETTINGS -->
+            <div id="settingsProfilePanel" role="tabpanel" aria-labelledby="settingsTabProfile">
+                <form id="profileForm" class="auth-form" novalidate>
+                    <!-- Optional Profile Photo -->
+                    <div class="profile-photo-section">
+                        <div class="profile-photo-row">
+                            <span id="profileAvatarPreview" class="avatar avatar-xl" aria-hidden="true"></span>
+                            <div class="profile-photo-controls">
+                                <p class="field-label">Profile photo <span class="optional-tag">optional</span></p>
+                                <div class="profile-photo-buttons">
+                                    <input type="file" id="profilePhotoFile" accept="image/*" class="hidden">
+                                    <button type="button" id="uploadProfilePhotoBtn" class="m3-btn m3-btn-tonal-sm">
+                                        Upload photo
+                                    </button>
+                                    <button type="button" id="removeProfilePhotoBtn" class="m3-btn-topbar-ghost hidden">
+                                        Remove
+                                    </button>
+                                </div>
                             </div>
                         </div>
+                        <input
+                            type="url"
+                            id="profilePhotoUrl"
+                            class="m3-input profile-photo-url-input"
+                            placeholder="Or paste an https:// image URL (optional)"
+                            maxlength="16000"
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+                        <p class="field-hint">Uploaded images are resized automatically so your profile stays fast and free.</p>
                     </div>
-                    <input
-                        type="url"
-                        id="profilePhotoUrl"
-                        class="m3-input profile-photo-url-input"
-                        placeholder="Or paste an https:// image URL (optional)"
-                        maxlength="16000"
-                        autocomplete="off"
-                        spellcheck="false"
-                    >
-                    <p class="field-hint">Uploaded images are resized automatically so your profile stays fast and free.</p>
-                </div>
 
-                <!-- Unique Username -->
-                <div class="form-field">
-                    <label for="profileUsername" class="field-label">Username</label>
-                    <input
-                        type="text"
-                        id="profileUsername"
-                        class="m3-input"
-                        placeholder="3–20 letters, numbers, or _"
-                        maxlength="20"
-                        autocomplete="username"
-                        spellcheck="false"
-                        required
-                    >
-                    <p id="profilePasswordLoginNote" class="field-hint hidden"></p>
-                </div>
-
-                <!-- Optional Visible Name -->
-                <div class="form-field">
-                    <label for="profileDisplayName" class="field-label">Visible name <span class="optional-tag">optional</span></label>
-                    <input
-                        type="text"
-                        id="profileDisplayName"
-                        class="m3-input"
-                        placeholder="How people see your name"
-                        maxlength="40"
-                        autocomplete="name"
-                    >
-                </div>
-
-                <!-- Optional Bio -->
-                <div class="form-field">
-                    <div class="field-label-row">
-                        <label for="profileBio" class="field-label">Bio <span class="optional-tag">optional</span></label>
-                        <span id="profileBioCount" class="char-counter tabular-nums">0 / 160</span>
+                    <!-- Unique Username -->
+                    <div class="form-field">
+                        <label for="profileUsername" class="field-label">Username</label>
+                        <input
+                            type="text"
+                            id="profileUsername"
+                            class="m3-input"
+                            placeholder="3–20 letters, numbers, or _"
+                            maxlength="20"
+                            autocomplete="username"
+                            spellcheck="false"
+                            required
+                        >
+                        <p id="profilePasswordLoginNote" class="field-hint hidden"></p>
                     </div>
-                    <textarea
-                        id="profileBio"
-                        class="m3-input m3-textarea"
-                        rows="3"
-                        maxlength="160"
-                        placeholder="Add a short bio about yourself..."
-                    ></textarea>
+
+                    <!-- Optional Visible Name -->
+                    <div class="form-field">
+                        <label for="profileDisplayName" class="field-label">Visible name <span class="optional-tag">optional</span></label>
+                        <input
+                            type="text"
+                            id="profileDisplayName"
+                            class="m3-input"
+                            placeholder="How people see your name"
+                            maxlength="40"
+                            autocomplete="name"
+                        >
+                    </div>
+
+                    <!-- Optional Bio -->
+                    <div class="form-field">
+                        <div class="field-label-row">
+                            <label for="profileBio" class="field-label">Bio <span class="optional-tag">optional</span></label>
+                            <span id="profileBioCount" class="char-counter tabular-nums">0 / 160</span>
+                        </div>
+                        <textarea
+                            id="profileBio"
+                            class="m3-input m3-textarea"
+                            rows="3"
+                            maxlength="160"
+                            placeholder="Add a short bio about yourself..."
+                        ></textarea>
+                    </div>
+
+                    <!-- Optional Social Link -->
+                    <div class="form-field">
+                        <label for="profileSocialLink" class="field-label">Social link <span class="optional-tag">optional</span></label>
+                        <input
+                            type="url"
+                            id="profileSocialLink"
+                            class="m3-input"
+                            placeholder="https://instagram.com/you or github.com/you"
+                            maxlength="300"
+                            autocomplete="url"
+                            spellcheck="false"
+                        >
+                    </div>
+
+                    <p id="profileFormError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                    <div class="profile-form-actions">
+                        <button type="button" id="cancelProfileBtn" class="m3-btn m3-btn-ghost">
+                            <span>Close</span>
+                        </button>
+                        <button type="submit" id="saveProfileBtn" class="m3-btn m3-btn-primary">
+                            <span>Save Profile</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TAB 2: APPEARANCE, PRIVACY & ACCOUNT SETTINGS -->
+            <div id="settingsPreferencesPanel" class="settings-prefs-panel hidden" role="tabpanel" aria-labelledby="settingsTabPreferences">
+                <!-- Appearance -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <p class="settings-card-title">Appearance</p>
+                        <p class="settings-card-desc">Choose your preferred frosted glass theme.</p>
+                    </div>
+                    <div class="segmented-control compact settings-theme-control" role="radiogroup" aria-label="Theme appearance">
+                        <button type="button" id="settingsThemeDark" class="segment-btn active" aria-pressed="true">Dark</button>
+                        <button type="button" id="settingsThemeLight" class="segment-btn" aria-pressed="false">Light</button>
+                    </div>
                 </div>
 
-                <!-- Optional Social Link -->
-                <div class="form-field">
-                    <label for="profileSocialLink" class="field-label">Social link <span class="optional-tag">optional</span></label>
-                    <input
-                        type="url"
-                        id="profileSocialLink"
-                        class="m3-input"
-                        placeholder="https://instagram.com/you or github.com/you"
-                        maxlength="300"
-                        autocomplete="url"
-                        spellcheck="false"
-                    >
+                <!-- Privacy / Discovery -->
+                <div class="settings-card">
+                    <div class="settings-toggle-row">
+                        <div>
+                            <p class="settings-card-title">Discoverable in search</p>
+                            <p class="settings-card-desc">Let other signed-in users find you when searching usernames.</p>
+                        </div>
+                        <button
+                            type="button"
+                            id="settingsDiscoverableToggle"
+                            class="m3-switch"
+                            role="switch"
+                            aria-checked="true"
+                            aria-label="Discoverable in search"
+                        >
+                            <span class="m3-switch-thumb"></span>
+                        </button>
+                    </div>
                 </div>
 
-                <p id="profileFormError" class="inline-error" role="alert" aria-live="polite"></p>
-
-                <div class="profile-form-actions">
-                    <button type="button" id="cancelProfileBtn" class="m3-btn m3-btn-ghost">
-                        <span>Cancel</span>
+                <!-- Account Summary & Sign Out -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <p class="settings-card-title">Account</p>
+                        <p id="settingsAccountMeta" class="settings-card-desc">Signed in as @user</p>
+                    </div>
+                    <button type="button" id="settingsSignOutBtn" class="m3-btn m3-btn-danger-ghost settings-signout-btn">
+                        <span>Sign Out</span>
                     </button>
-                    <button type="submit" id="saveProfileBtn" class="m3-btn m3-btn-primary">
-                        <span>Save Profile</span>
-                    </button>
                 </div>
-            </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         PUBLIC USER PROFILE VIEWER MODAL
+         (Click any user's ID/avatar to view photo, bio, links & message)
+    ========================== -->
+    <div id="userProfileOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet user-profile-sheet" role="dialog" aria-modal="true" aria-labelledby="viewerDisplayName">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3>Profile</h3>
+                <button type="button" id="closeUserProfile" class="icon-btn-sm" aria-label="Close profile">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="viewer-hero">
+                <span id="viewerAvatar" class="avatar avatar-xxl" aria-hidden="true"></span>
+                <h4 id="viewerDisplayName" class="viewer-display-name">User</h4>
+                <p id="viewerUsername" class="viewer-username">@username</p>
+                <div id="viewerPresence" class="viewer-presence">
+                    <span class="status-dot disconnected" aria-hidden="true"></span>
+                    <span class="status-text">Offline</span>
+                </div>
+            </div>
+
+            <div class="viewer-details">
+                <div class="viewer-section">
+                    <p class="rail-label">Bio</p>
+                    <p id="viewerBio" class="viewer-bio">No bio added yet.</p>
+                </div>
+
+                <div id="viewerSocialBlock" class="viewer-section hidden">
+                    <p class="rail-label">Link</p>
+                    <a id="viewerSocialLink" class="peer-social-link viewer-social-anchor" href="#" target="_blank" rel="noopener noreferrer">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                        </svg>
+                        <span id="viewerSocialLabel"></span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="sheet-actions">
+                <button type="button" id="viewerMessageBtn" class="m3-btn m3-btn-primary hidden">
+                    <span>Send Direct Message</span>
+                </button>
+                <button type="button" id="viewerEditSelfBtn" class="m3-btn m3-btn-tonal hidden">
+                    <span>Edit Profile in Settings</span>
+                </button>
+            </div>
         </div>
     </div>
 

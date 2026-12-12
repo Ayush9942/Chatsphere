@@ -519,6 +519,19 @@ export async function setUserOnlineStatus(usernameLower, isOnline) {
     }
 }
 
+export async function setUserDiscoverable(usernameLower, discoverable) {
+    if (!usernameLower || !auth || !auth.currentUser) return;
+    const path = `usernames/${usernameLower}`;
+    try {
+        await updateDoc(doc(db, 'usernames', usernameLower), {
+            discoverable: Boolean(discoverable),
+            lastSeen: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
 export async function searchRegisteredUsers(termRaw, currentUid) {
     const term = normalizeUsername(termRaw).toLowerCase().replace(/^@/, '');
     const resultsMap = new Map();

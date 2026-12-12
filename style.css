@@ -2024,9 +2024,529 @@ html.light .theme-toggle .icon-moon {
     text-overflow: ellipsis;
 }
 
+.dm-thread-row.active {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.dm-user-identity-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    padding: 0;
+    border-radius: var(--radius-sm);
+}
+
+.dm-user-identity-btn:hover .dm-display-primary,
+.dm-user-identity-btn:hover .dm-handle {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* ==========================================================================
+   Signed-In Split-Pane Workspace (Tablet & Desktop Split | Mobile Single View)
+   ========================================================================== */
+body.workspace-active {
+    padding: 20px;
+}
+
+.ws-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1280px;
+    height: min(92dvh, 880px);
+    margin: auto;
+    display: flex;
+    animation: surfaceIn var(--duration-med) var(--ease-standard) both;
+}
+
+.ws-glass-frame {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 356px minmax(0, 1fr);
+    background: var(--glass-surface);
+    backdrop-filter: blur(32px) saturate(135%);
+    -webkit-backdrop-filter: blur(32px) saturate(135%);
+    border: 1px solid var(--md-outline);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+}
+
+/* Left Sidebar: DMs on Top + Rooms Below */
+.ws-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--glass-surface-subtle);
+    border-right: 1px solid var(--md-divider);
+}
+
+.ws-sidebar-header {
+    min-height: 70px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--glass-surface-strong);
+    border-bottom: 1px solid var(--md-divider);
+    flex-shrink: 0;
+}
+
+.ws-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ws-self-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 11px 4px 4px;
+    border-radius: var(--radius-pill);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    max-width: 146px;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.ws-self-chip:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.ws-self-handle {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ws-settings-btn {
+    width: 40px;
+    height: 40px;
+}
+
+.ws-sidebar-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.ws-sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.ws-sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.ws-sidebar-scroll::-webkit-scrollbar-thumb {
+    background: var(--md-outline-strong);
+    border-radius: 99px;
+}
+
+.ws-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ws-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ws-section-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--md-on-surface);
+}
+
+.ws-section-meta {
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+}
+
+.ws-dm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ws-section-divider {
+    height: 1px;
+    background: var(--md-divider);
+    flex-shrink: 0;
+}
+
+.ws-btn-compact {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+}
+
+.ws-room-generated {
+    margin-top: 14px;
+    padding-top: 14px;
+}
+
+.ws-join-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ws-code-input {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 14px;
+}
+
+.ws-join-btn {
+    min-height: 44px;
+    padding: 0 18px;
+}
+
+.ws-join-error {
+    margin: -4px 0 0 2px;
+    min-height: 16px;
+}
+
+.ws-saved-rooms {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Right Main Pane: Empty State or Active DM/Room Chat */
+.ws-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+}
+
+.ws-empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 28px;
+}
+
+.ws-empty-card {
+    max-width: 360px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.ws-empty-emblem {
+    width: 120px;
+    height: 100px;
+    margin-bottom: 20px;
+}
+
+.ws-empty-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--md-on-surface);
+}
+
+.ws-empty-desc {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--md-on-surface-variant);
+}
+
+.ws-chat-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* On tablet/desktop, Back button is only needed on mobile (< 768px) or room exit */
+#wsBackBtn {
+    display: none;
+}
+
+.ws-peer-header-btn {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px 6px 6px;
+    margin-left: -6px;
+    border-radius: var(--radius-md);
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.ws-peer-header-btn:hover {
+    background: var(--md-primary-container);
+}
+
+.ws-chat-title {
+    font-family: var(--font-display);
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--md-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Clickable User IDs in Room Messages & Participants */
+.message-sender.clickable {
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.message-sender.clickable:hover {
+    color: var(--md-on-surface);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.participant-id-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 8px 4px 4px;
+    margin-left: -4px;
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--md-on-surface);
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.participant-id-btn:hover {
+    background: var(--md-primary-container);
+}
+
+/* ==========================================================================
+   Unified Settings Modal & Material 3 Monochrome Switch
+   ========================================================================== */
+.settings-sheet {
+    max-width: 480px;
+}
+
+.settings-prefs-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.settings-card {
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: var(--glass-input);
+    border: 1px solid var(--md-outline);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.settings-card-header {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.settings-card-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--md-on-surface);
+}
+
+.settings-card-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--md-on-surface-variant);
+}
+
+.settings-theme-control {
+    margin-bottom: 0;
+}
+
+.settings-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.m3-switch {
+    width: 48px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline-strong);
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.m3-switch-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--md-on-surface-variant);
+    transition: transform var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard);
+}
+
+.m3-switch[aria-checked="true"] {
+    background: var(--md-primary);
+    border-color: var(--md-primary);
+}
+
+.m3-switch[aria-checked="true"] .m3-switch-thumb {
+    transform: translateX(20px);
+    background: var(--md-on-primary);
+}
+
+.settings-signout-btn {
+    border: 1px solid var(--md-outline);
+}
+
+/* ==========================================================================
+   Public User Profile Viewer Modal
+   ========================================================================== */
+.user-profile-sheet {
+    max-width: 400px;
+}
+
+.avatar-xxl {
+    width: 84px;
+    height: 84px;
+    font-size: 32px;
+}
+
+.viewer-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 8px 0 20px;
+    border-bottom: 1px solid var(--md-divider);
+}
+
+.viewer-display-name {
+    margin-top: 14px;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--md-on-surface);
+}
+
+.viewer-username {
+    margin-top: 3px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    color: var(--md-on-surface-variant);
+}
+
+.viewer-presence {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--md-on-surface-variant);
+}
+
+.viewer-details {
+    padding: 18px 0 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.viewer-section {
+    display: flex;
+    flex-direction: column;
+}
+
+.viewer-bio {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--md-on-surface);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.viewer-bio.is-empty {
+    color: var(--md-on-surface-variant);
+}
+
+.viewer-social-anchor {
+    margin-top: 2px;
+    align-self: flex-start;
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
+@media (max-width: 1024px) {
+    body.workspace-active {
+        padding: 12px;
+    }
+
+    .ws-shell {
+        height: 95dvh;
+    }
+
+    .ws-glass-frame {
+        grid-template-columns: 312px minmax(0, 1fr);
+    }
+}
+
 @media (max-width: 900px) {
     .connection-grid {
         grid-template-columns: 1fr;
@@ -2050,6 +2570,56 @@ html.light .theme-toggle .icon-moon {
 
     .chat-rail {
         display: none;
+    }
+}
+
+/* Mobile Single-View Drill-Down (< 768px): Show ONLY Sidebar OR ONLY Open Chat */
+@media (max-width: 767px) {
+    body.workspace-active {
+        padding: 0;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    .ws-shell {
+        max-width: none;
+        height: 100dvh;
+        margin: 0;
+    }
+
+    .ws-glass-frame {
+        grid-template-columns: 1fr;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+    }
+
+    .ws-sidebar {
+        border-right: none;
+    }
+
+    .ws-main {
+        display: none;
+    }
+
+    .ws-shell.mobile-chat-open .ws-sidebar {
+        display: none;
+    }
+
+    .ws-shell.mobile-chat-open .ws-main {
+        display: flex;
+    }
+
+    #wsBackBtn {
+        display: inline-flex;
+    }
+
+    .ws-self-handle {
+        display: none;
+    }
+
+    .ws-self-chip {
+        padding: 3px;
     }
 }
 
