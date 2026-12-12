@@ -1,0 +1,5 @@
+{
+  "name": "ChatSphere",
+  "description": "Real-time two-person browser chat with room codes.",
+  "requestFramePermissions": []
+}
