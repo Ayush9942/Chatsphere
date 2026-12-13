@@ -51,6 +51,10 @@ service cloud.firestore {
       return code is string && code.size() >= 2 && code.size() <= 12 && code.matches('^[A-Z0-9_\\-]+$');
     }
 
+    function isValidGroupId(gid) {
+      return gid is string && gid.size() >= 6 && gid.size() <= 32 && gid.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
     function isValidOptionalPhotoUrl(data) {
       return !('photoUrl' in data) || (
         data.photoUrl is string
@@ -73,6 +77,24 @@ service cloud.firestore {
         && data.socialLink.size() <= 300
         && (data.socialLink == '' || data.socialLink.matches('^https?://[^\\s]+$'))
       );
+    }
+
+    function isValidOptionalPinnedMessage(data) {
+      return !('pinnedMessage' in data)
+        || data.pinnedMessage == null
+        || (
+          data.pinnedMessage is map
+          && data.pinnedMessage.keys().hasAll(['id', 'text', 'senderUsername', 'pinnedBy'])
+          && data.pinnedMessage.keys().hasOnly(['id', 'text', 'senderUsername', 'pinnedBy'])
+          && isValidId(data.pinnedMessage.id)
+          && data.pinnedMessage.text is string
+          && data.pinnedMessage.text.size() >= 1
+          && data.pinnedMessage.text.size() <= 300
+          && data.pinnedMessage.senderUsername is string
+          && data.pinnedMessage.senderUsername.size() >= 1
+          && data.pinnedMessage.senderUsername.size() <= 40
+          && isValidId(data.pinnedMessage.pinnedBy)
+        );
     }
 
     // =========================================================================
@@ -176,6 +198,7 @@ service cloud.firestore {
           'dmId', 'participants', 'participantA', 'participantB',
           'usernameA', 'usernameB', 'lastMessageText',
           'lastMessageSenderId', 'lastMessageStatus', 'lastMessageAt',
+          'pinnedMessage', 'clearedAtA', 'clearedAtB',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.dmId)
@@ -199,13 +222,16 @@ service cloud.firestore {
         && data.lastMessageStatus is string
         && data.lastMessageStatus in ['', 'delivered', 'seen']
         && data.lastMessageAt is timestamp
+        && isValidOptionalPinnedMessage(data)
+        && (!('clearedAtA' in data) || data.clearedAtA is timestamp)
+        && (!('clearedAtB' in data) || data.clearedAtB is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidDmMessage(data) {
       return data.keys().hasAll(['senderId', 'senderUsername', 'text', 'status', 'createdAt'])
-        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'status', 'createdAt', 'seenAt'])
+        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'status', 'createdAt', 'seenAt', 'editedAt', 'deletedFor'])
         && data.senderId is string
         && isValidId(data.senderId)
         && isValidUsername(data.senderUsername)
@@ -215,12 +241,107 @@ service cloud.firestore {
         && data.status is string
         && data.status in ['delivered', 'seen']
         && data.createdAt is timestamp
-        && (!('seenAt' in data) || data.seenAt is timestamp);
+        && (!('seenAt' in data) || data.seenAt is timestamp)
+        && (!('editedAt' in data) || data.editedAt is timestamp)
+        && (!('deletedFor' in data) || (data.deletedFor is list && data.deletedFor.size() <= 2));
     }
 
     function isDmParticipant(dmId) {
       return exists(/databases/$(database)/documents/dms/$(dmId))
         && request.auth.uid in get(/databases/$(database)/documents/dms/$(dmId)).data.participants;
+    }
+
+    function isValidGroup(data, groupId) {
+      return data.keys().hasAll([
+          'groupId', 'name', 'description', 'visibility', 'requireApproval',
+          'ownerId', 'ownerUsername', 'adminIds', 'memberIds', 'bannedIds',
+          'lastMessageText', 'lastMessageSenderName', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'groupId', 'name', 'description', 'visibility', 'requireApproval',
+          'ownerId', 'ownerUsername', 'adminIds', 'memberIds', 'bannedIds',
+          'memberUsernames', 'pinnedMessage', 'lastMessageText', 'lastMessageSenderName', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && (!('memberUsernames' in data) || (data.memberUsernames is map && data.memberUsernames.size() <= 120))
+        && isValidGroupId(data.groupId)
+        && data.groupId == groupId
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 40
+        && data.description is string
+        && data.description.size() <= 160
+        && data.visibility is string
+        && data.visibility in ['public', 'private']
+        && data.requireApproval is bool
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && isValidUsername(data.ownerUsername)
+        && data.adminIds is list
+        && data.adminIds.size() <= 25
+        && data.memberIds is list
+        && data.memberIds.size() >= 1
+        && data.memberIds.size() <= 100
+        && data.ownerId in data.memberIds
+        && data.bannedIds is list
+        && data.bannedIds.size() <= 100
+        && !(data.ownerId in data.bannedIds)
+        && isValidOptionalPinnedMessage(data)
+        && data.lastMessageText is string
+        && data.lastMessageText.size() <= 200
+        && data.lastMessageSenderName is string
+        && data.lastMessageSenderName.size() <= 40
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderUsername', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'createdAt', 'editedAt', 'deletedFor'])
+        && data.senderId is string
+        && isValidId(data.senderId)
+        && isValidUsername(data.senderUsername)
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000
+        && data.createdAt is timestamp
+        && (!('editedAt' in data) || data.editedAt is timestamp)
+        && (!('deletedFor' in data) || (data.deletedFor is list && data.deletedFor.size() <= 100));
+    }
+
+    function isValidJoinRequest(data, requesterUid) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'photoUrl', 'status', 'createdAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == requesterUid
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && isValidOptionalPhotoUrl(data)
+        && data.status == 'pending'
+        && data.createdAt is timestamp;
+    }
+
+    function isGroupMember(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId))
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+        && !(request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.bannedIds);
+    }
+
+    function isGroupModerator(groupId) {
+      return exists(/databases/$(database)/documents/groups/$(groupId))
+        && (
+          get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid ||
+          (
+            request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.adminIds
+            && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds
+          )
+        );
     }
 
     // =========================================================================
@@ -438,6 +559,36 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['usernameB', 'updatedAt'])
             && exists(/databases/$(database)/documents/users/$(request.auth.uid))
             && incoming().usernameB == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+          ) ||
+          // Action 5: Pin or unpin a message in this DM
+          (
+            incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pinnedMessage', 'updatedAt'])
+          ) ||
+          // Action 6: Participant A clears chat locally (Delete all for me)
+          (
+            request.auth.uid == existing().participantA
+            && incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && incoming().clearedAtA == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clearedAtA', 'updatedAt'])
+          ) ||
+          // Action 7: Participant B clears chat locally (Delete all for me)
+          (
+            request.auth.uid == existing().participantB
+            && incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && incoming().clearedAtB == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clearedAtB', 'updatedAt'])
+          ) ||
+          // Action 8: Reset preview / pinned message after clearing or editing/deleting messages
+          (
+            incoming().usernameA == existing().usernameA
+            && incoming().usernameB == existing().usernameB
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderId', 'lastMessageStatus', 'pinnedMessage', 'updatedAt'
+            ])
           )
         );
 
@@ -461,6 +612,8 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && incoming().status == 'delivered'
           && !('seenAt' in incoming())
+          && !('editedAt' in incoming())
+          && !('deletedFor' in incoming())
           && incoming().createdAt == request.time
           && isDmParticipant(dmId);
 
@@ -468,22 +621,213 @@ service cloud.firestore {
           && isValidId(dmId)
           && isValidId(messageId)
           && isValidDmMessage(incoming())
-          && request.auth.uid != existing().senderId
-          && existing().status == 'delivered'
-          && incoming().status == 'seen'
           && incoming().senderId == existing().senderId
           && incoming().senderUsername == existing().senderUsername
-          && incoming().text == existing().text
           && incoming().createdAt == existing().createdAt
-          && incoming().seenAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'seenAt'])
-          && isDmParticipant(dmId);
+          && isDmParticipant(dmId)
+          && (
+            // Action 1: Recipient marks message as seen
+            (
+              request.auth.uid != existing().senderId
+              && existing().status == 'delivered'
+              && incoming().status == 'seen'
+              && incoming().text == existing().text
+              && incoming().seenAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'seenAt'])
+            ) ||
+            // Action 2: Sender edits their own message
+            (
+              request.auth.uid == existing().senderId
+              && incoming().status == existing().status
+              && incoming().editedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAt'])
+            ) ||
+            // Action 3: Participant deletes message for themselves only
+            (
+              incoming().text == existing().text
+              && incoming().status == existing().status
+              && request.auth.uid in incoming().deletedFor
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deletedFor'])
+            )
+          );
 
+        // Either participant can delete a DM message (supports Delete for everyone & Clear all DM messages)
         allow delete: if isAuthenticatedUser()
           && isValidId(dmId)
           && isValidId(messageId)
-          && existing().senderId == request.auth.uid
           && isDmParticipant(dmId);
+      }
+    }
+
+    // =========================================================================
+    // Collection: /groups/{groupId} (Permanent Public & Private Groups)
+    // =========================================================================
+    match /groups/{groupId} {
+      // Single-doc get by exact invite/groupId allows invite-link preview & join flow.
+      allow get: if isAuthenticatedUser() && isValidGroupId(groupId);
+
+      // List strictly allows ONLY public groups OR groups the user is already a member of.
+      allow list: if isAuthenticatedUser()
+        && (existing().visibility == 'public' || request.auth.uid in existing().memberIds);
+
+      allow create: if isAuthenticatedUser()
+        && isValidGroupId(groupId)
+        && isValidGroup(incoming(), groupId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().memberIds == [request.auth.uid]
+        && incoming().adminIds == []
+        && incoming().bannedIds == []
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastMessageAt == request.time;
+
+      allow update: if isAuthenticatedUser()
+        && isValidGroupId(groupId)
+        && isValidGroup(incoming(), groupId)
+        && incoming().groupId == existing().groupId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Group Owner manages settings, admins, members, bans, pins, or previews
+          (
+            request.auth.uid == existing().ownerId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'description', 'visibility', 'requireApproval',
+              'adminIds', 'memberIds', 'bannedIds', 'memberUsernames', 'pinnedMessage',
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Group Admin manages members (kick/ban/approve), pins, or previews (cannot alter owner/admins/visibility)
+          (
+            request.auth.uid in existing().adminIds
+            && request.auth.uid in existing().memberIds
+            && !(request.auth.uid in existing().bannedIds)
+            && incoming().adminIds == existing().adminIds
+            && incoming().visibility == existing().visibility
+            && incoming().requireApproval == existing().requireApproval
+            && incoming().name == existing().name
+            && incoming().description == existing().description
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberIds', 'bannedIds', 'memberUsernames', 'pinnedMessage',
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Any active member updates latest message preview
+          (
+            request.auth.uid in existing().memberIds
+            && !(request.auth.uid in existing().bannedIds)
+            && incoming().lastMessageAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderName', 'lastMessageAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Non-owner member leaves the group voluntarily
+          (
+            request.auth.uid in existing().memberIds
+            && request.auth.uid != existing().ownerId
+            && !(request.auth.uid in incoming().memberIds)
+            && !(request.auth.uid in incoming().adminIds)
+            && incoming().memberIds.size() == existing().memberIds.size() - 1
+            && incoming().bannedIds == existing().bannedIds
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'adminIds', 'memberUsernames', 'updatedAt'])
+          ) ||
+          // Action 5: Non-banned user joins directly when requireApproval is false
+          (
+            !(request.auth.uid in existing().memberIds)
+            && !(request.auth.uid in existing().bannedIds)
+            && existing().requireApproval == false
+            && request.auth.uid in incoming().memberIds
+            && incoming().memberIds.size() == existing().memberIds.size() + 1
+            && incoming().adminIds == existing().adminIds
+            && incoming().bannedIds == existing().bannedIds
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberIds', 'memberUsernames', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAuthenticatedUser()
+        && isValidGroupId(groupId)
+        && existing().ownerId == request.auth.uid;
+
+      // Subcollection: /groups/{groupId}/messages/{messageId}
+      match /messages/{messageId} {
+        allow get: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(messageId)
+          && isGroupMember(groupId);
+
+        allow list: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isGroupMember(groupId);
+
+        allow create: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(messageId)
+          && isValidGroupMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && !('editedAt' in incoming())
+          && !('deletedFor' in incoming())
+          && incoming().createdAt == request.time
+          && isGroupMember(groupId);
+
+        allow update: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(messageId)
+          && isValidGroupMessage(incoming())
+          && incoming().senderId == existing().senderId
+          && incoming().senderUsername == existing().senderUsername
+          && incoming().createdAt == existing().createdAt
+          && isGroupMember(groupId)
+          && (
+            // Action 1: Sender edits own message
+            (
+              request.auth.uid == existing().senderId
+              && incoming().editedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAt'])
+            ) ||
+            // Action 2: Member hides message for themselves only
+            (
+              incoming().text == existing().text
+              && request.auth.uid in incoming().deletedFor
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deletedFor'])
+            )
+          );
+
+        // Sender OR Group Owner/Admin can delete message for everyone
+        allow delete: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(messageId)
+          && isGroupMember(groupId)
+          && (existing().senderId == request.auth.uid || isGroupModerator(groupId));
+      }
+
+      // Subcollection: /groups/{groupId}/joinRequests/{requesterUid}
+      match /joinRequests/{requesterUid} {
+        allow get: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(requesterUid)
+          && (request.auth.uid == requesterUid || isGroupModerator(groupId));
+
+        allow list: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isGroupModerator(groupId);
+
+        allow create: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(requesterUid)
+          && request.auth.uid == requesterUid
+          && isValidJoinRequest(incoming(), requesterUid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/groups/$(groupId))
+          && !(request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.bannedIds)
+          && !(request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds);
+
+        allow update: if false;
+
+        allow delete: if isAuthenticatedUser()
+          && isValidGroupId(groupId)
+          && isValidId(requesterUid)
+          && (request.auth.uid == requesterUid || isGroupModerator(groupId));
       }
     }
   }

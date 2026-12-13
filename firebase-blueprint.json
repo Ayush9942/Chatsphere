@@ -2,331 +2,141 @@
   "entities": {
     "UserPrivate": {
       "title": "UserPrivate",
-      "description": "Private user account record owned strictly by the authenticated user (PII isolated).",
+      "description": "Private account record for an optionally signed-in user. Stored under /users/{uid}.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "username": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-zA-Z0-9_]+$"
-        },
-        "usernameLower": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-z0-9_]+$"
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "photoUrl": {
-          "type": "string",
-          "maxLength": 16000
-        },
-        "bio": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "socialLink": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "email": {
-          "type": "string",
-          "maxLength": 254
-        },
-        "authMethod": {
-          "type": "string",
-          "enum": ["google", "password"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "usernameLower": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "socialLink": { "type": "string" },
+        "email": { "type": "string" },
+        "authMethod": { "type": "string", "enum": ["google", "password"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "username", "usernameLower", "displayName", "authMethod", "createdAt", "updatedAt"]
     },
-    "UsernameDirectoryEntry": {
-      "title": "UsernameDirectoryEntry",
-      "description": "Public non-PII username reservation, optional profile info, and live online presence record.",
+    "UsernameEntry": {
+      "title": "UsernameEntry",
+      "description": "Public non-PII username registry and presence entry under /usernames/{usernameLower}.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "username": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-zA-Z0-9_]+$"
-        },
-        "usernameLower": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-z0-9_]+$"
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "photoUrl": {
-          "type": "string",
-          "maxLength": 16000
-        },
-        "bio": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "socialLink": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "isOnline": {
-          "type": "boolean"
-        },
-        "discoverable": {
-          "type": "boolean"
-        },
-        "lastSeen": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "usernameLower": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "socialLink": { "type": "string" },
+        "isOnline": { "type": "boolean" },
+        "discoverable": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "username", "usernameLower", "displayName", "isOnline", "discoverable", "lastSeen", "createdAt"]
     },
-    "SavedRoom": {
-      "title": "SavedRoom",
-      "description": "Private saved room history metadata for a signed-in user.",
+    "DirectMessageThread": {
+      "title": "DirectMessageThread",
+      "description": "1-to-1 DM conversation between two registered users under /dms/{dmId}.",
       "type": "object",
       "properties": {
-        "roomCode": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 12,
-          "pattern": "^[A-Z0-9_\\-]+$"
-        },
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "lastMessageText": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "lastMessageAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "dmId": { "type": "string" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantA": { "type": "string" },
+        "participantB": { "type": "string" },
+        "usernameA": { "type": "string" },
+        "usernameB": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageSenderId": { "type": "string" },
+        "lastMessageStatus": { "type": "string", "enum": ["", "delivered", "seen"] },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "pinnedMessage": { "type": "object" },
+        "clearedAtA": { "type": "string", "format": "date-time" },
+        "clearedAtB": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["roomCode", "ownerId", "lastMessageText", "lastMessageAt", "createdAt", "updatedAt"]
-    },
-    "SavedRoomMessage": {
-      "title": "SavedRoomMessage",
-      "description": "Individual message archived inside a signed-in user's personal room history.",
-      "type": "object",
-      "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "senderUsername": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 24
-        },
-        "isSelf": {
-          "type": "boolean"
-        },
-        "isGuest": {
-          "type": "boolean"
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["ownerId", "senderUsername", "isSelf", "isGuest", "text", "createdAt"]
-    },
-    "DirectConversation": {
-      "title": "DirectConversation",
-      "description": "1-to-1 direct message thread shared strictly between two registered users.",
-      "type": "object",
-      "properties": {
-        "dmId": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "participants": {
-          "type": "array",
-          "description": "Strictly 2 participant UIDs."
-        },
-        "participantA": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "participantB": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "usernameA": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-zA-Z0-9_]+$"
-        },
-        "usernameB": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-zA-Z0-9_]+$"
-        },
-        "lastMessageText": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "lastMessageSenderId": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "lastMessageStatus": {
-          "type": "string",
-          "enum": ["", "delivered", "seen"]
-        },
-        "lastMessageAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "dmId",
-        "participants",
-        "participantA",
-        "participantB",
-        "usernameA",
-        "usernameB",
-        "lastMessageText",
-        "lastMessageSenderId",
-        "lastMessageStatus",
-        "lastMessageAt",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["dmId", "participants", "participantA", "participantB", "usernameA", "usernameB", "lastMessageText", "lastMessageSenderId", "lastMessageStatus", "lastMessageAt", "createdAt", "updatedAt"]
     },
     "DirectMessage": {
       "title": "DirectMessage",
-      "description": "Direct message inside a 1-to-1 conversation with delivered and seen receipts.",
+      "description": "Message inside /dms/{dmId}/messages/{messageId}.",
       "type": "object",
       "properties": {
-        "senderId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "senderUsername": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 20,
-          "pattern": "^[a-zA-Z0-9_]+$"
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "status": {
-          "type": "string",
-          "enum": ["delivered", "seen"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "seenAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "senderId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "text": { "type": "string" },
+        "status": { "type": "string", "enum": ["delivered", "seen"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "seenAt": { "type": "string", "format": "date-time" },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "deletedFor": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["senderId", "senderUsername", "text", "status", "createdAt"]
+    },
+    "PermanentGroup": {
+      "title": "PermanentGroup",
+      "description": "Permanent public or private group under /groups/{groupId} with owner/admin moderation and optional join approval.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "requireApproval": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "ownerUsername": { "type": "string" },
+        "adminIds": { "type": "array", "items": { "type": "string" } },
+        "memberIds": { "type": "array", "items": { "type": "string" } },
+        "bannedIds": { "type": "array", "items": { "type": "string" } },
+        "pinnedMessage": { "type": "object" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageSenderName": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "name", "description", "visibility", "requireApproval", "ownerId", "ownerUsername", "adminIds", "memberIds", "bannedIds", "lastMessageText", "lastMessageSenderName", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside /groups/{groupId}/messages/{messageId}.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "deletedFor": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["senderId", "senderUsername", "text", "createdAt"]
+    },
+    "GroupJoinRequest": {
+      "title": "GroupJoinRequest",
+      "description": "Pending membership request under /groups/{groupId}/joinRequests/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "status", "createdAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserPrivate" },
-      "description": "Owner-only private user account document containing PII and profile settings."
-    },
-    "/users/{userId}/savedRooms/{roomCode}": {
-      "schema": { "$ref": "#/entities/SavedRoom" },
-      "description": "Owner-only list of saved multi-user room histories for signed-in users."
-    },
-    "/users/{userId}/savedRooms/{roomCode}/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/SavedRoomMessage" },
-      "description": "Owner-only archived messages for a signed-in user's room history."
-    },
-    "/usernames/{usernameLower}": {
-      "schema": { "$ref": "#/entities/UsernameDirectoryEntry" },
-      "description": "Public non-PII username registry, optional profile photo/bio/social link, and online presence."
-    },
-    "/dms/{dmId}": {
-      "schema": { "$ref": "#/entities/DirectConversation" },
-      "description": "1-to-1 DM conversation thread metadata restricted to its two participants."
-    },
-    "/dms/{dmId}/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/DirectMessage" },
-      "description": "Messages inside a 1-to-1 DM thread with single-tick delivered and double-tick seen receipts."
-    }
+    "/users/{userId}": { "schema": "UserPrivate" },
+    "/usernames/{usernameLower}": { "schema": "UsernameEntry" },
+    "/dms/{dmId}": { "schema": "DirectMessageThread" },
+    "/dms/{dmId}/messages/{messageId}": { "schema": "DirectMessage" },
+    "/groups/{groupId}": { "schema": "PermanentGroup" },
+    "/groups/{groupId}/messages/{messageId}": { "schema": "GroupMessage" },
+    "/groups/{groupId}/joinRequests/{requesterUid}": { "schema": "GroupJoinRequest" }
   }
 }

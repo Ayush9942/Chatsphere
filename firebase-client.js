@@ -17,17 +17,21 @@ import {
     getDocs,
     setDoc,
     updateDoc,
+    deleteDoc,
     onSnapshot,
     query,
     where,
     orderBy,
     limit,
     writeBatch,
+    arrayUnion,
+    arrayRemove,
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 export const ROOM_CODE_REGEX = /^[A-Z0-9_-]{2,12}$/;
+export const GROUP_ID_REGEX = /^[A-Za-z0-9_-]{6,32}$/;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_DISPLAY_NAME_LENGTH = 40;
 export const MAX_BIO_LENGTH = 160;
@@ -749,6 +753,553 @@ export async function markDmMessagesAsSeen(dmId, messageIds, updateThreadPreview
         await batch.commit();
     } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `dms/${dmId}/messages`);
+    }
+}
+
+export function subscribeDmThread(dmId, onUpdate) {
+    const path = `dms/${dmId}`;
+    return onSnapshot(
+        doc(db, 'dms', dmId),
+        (snap) => {
+            onUpdate(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+        },
+        (error) => {
+            handleFirestoreError(error, OperationType.GET, path);
+        }
+    );
+}
+
+export async function editDirectMessage(dmId, messageId, newTextRaw) {
+    const text = String(newTextRaw || '').trim().slice(0, MAX_MESSAGE_LENGTH);
+    if (!text) return;
+    const path = `dms/${dmId}/messages/${messageId}`;
+    try {
+        await updateDoc(doc(db, 'dms', dmId, 'messages', messageId), {
+            text,
+            editedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deleteDirectMessageForMe(dmId, messageId, uid) {
+    if (!dmId || !messageId || !uid) return;
+    const path = `dms/${dmId}/messages/${messageId}`;
+    try {
+        await updateDoc(doc(db, 'dms', dmId, 'messages', messageId), {
+            deletedFor: arrayUnion(uid)
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deleteDirectMessageForEveryone(dmId, messageId, currentPinnedId = null) {
+    if (!dmId || !messageId) return;
+    const path = `dms/${dmId}/messages/${messageId}`;
+    try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'dms', dmId, 'messages', messageId));
+        if (currentPinnedId && currentPinnedId === messageId) {
+            batch.update(doc(db, 'dms', dmId), {
+                pinnedMessage: null,
+                updatedAt: serverTimestamp()
+            });
+        }
+        await batch.commit();
+    } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+    }
+}
+
+export async function pinDirectMessage(dmId, pinnedPayload) {
+    if (!dmId) return;
+    const path = `dms/${dmId}`;
+    const payload = pinnedPayload
+        ? {
+            id: String(pinnedPayload.id),
+            text: String(pinnedPayload.text || '').trim().slice(0, 300),
+            senderUsername: String(pinnedPayload.senderUsername || 'User').trim().slice(0, 40),
+            pinnedBy: String(pinnedPayload.pinnedBy)
+        }
+        : null;
+    try {
+        await updateDoc(doc(db, 'dms', dmId), {
+            pinnedMessage: payload,
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function clearAllDmMessagesForMe(dmId, isParticipantA) {
+    if (!dmId) return;
+    const path = `dms/${dmId}`;
+    const field = isParticipantA ? 'clearedAtA' : 'clearedAtB';
+    try {
+        await updateDoc(doc(db, 'dms', dmId), {
+            [field]: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deleteAllDmMessagesForEveryone(dmId) {
+    if (!dmId) return;
+    const path = `dms/${dmId}/messages`;
+    try {
+        const snap = await getDocs(collection(db, 'dms', dmId, 'messages'));
+        const docs = snap.docs;
+        // Commit deletions in safe chunks under Firestore's 500-op batch limit
+        for (let i = 0; i < docs.length; i += 400) {
+            const chunk = docs.slice(i, i + 400);
+            const batch = writeBatch(db);
+            chunk.forEach((d) => batch.delete(d.ref));
+            await batch.commit();
+        }
+        await updateDoc(doc(db, 'dms', dmId), {
+            lastMessageText: '',
+            lastMessageSenderId: '',
+            lastMessageStatus: '',
+            pinnedMessage: null,
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+    }
+}
+
+// =========================
+// PERMANENT GROUPS (PUBLIC / PRIVATE, APPROVAL, OWNER & ADMIN MODERATION)
+// =========================
+
+function generateGroupId() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'GRP_';
+    for (let i = 0; i < 8; i += 1) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+}
+
+export async function createPermanentGroup({
+    myProfile,
+    name,
+    description = '',
+    visibility = 'public',
+    requireApproval = false
+}) {
+    if (!myProfile || !myProfile.uid) {
+        throw new Error('Sign in to create a permanent group.');
+    }
+    const cleanName = String(name || '').trim().slice(0, 40);
+    if (cleanName.length < 2) {
+        throw new Error('Group name must be at least 2 characters.');
+    }
+    const cleanDesc = String(description || '').trim().slice(0, 160);
+    const cleanVis = visibility === 'private' ? 'private' : 'public';
+    const groupId = generateGroupId();
+    const path = `groups/${groupId}`;
+
+    const payload = {
+        groupId,
+        name: cleanName,
+        description: cleanDesc,
+        visibility: cleanVis,
+        requireApproval: Boolean(requireApproval),
+        ownerId: myProfile.uid,
+        ownerUsername: myProfile.username,
+        adminIds: [],
+        memberIds: [myProfile.uid],
+        bannedIds: [],
+        memberUsernames: {
+            [myProfile.uid]: myProfile.username
+        },
+        pinnedMessage: null,
+        lastMessageText: '',
+        lastMessageSenderName: '',
+        lastMessageAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+    };
+
+    try {
+        await setDoc(doc(db, 'groups', groupId), payload);
+        return { id: groupId, ...payload };
+    } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+    }
+}
+
+export async function getGroupById(groupIdRaw) {
+    const groupId = String(groupIdRaw || '').trim();
+    if (!GROUP_ID_REGEX.test(groupId)) return null;
+    const path = `groups/${groupId}`;
+    try {
+        const snap = await getDoc(doc(db, 'groups', groupId));
+        return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    } catch (error) {
+        handleFirestoreError(error, OperationType.GET, path);
+    }
+}
+
+export function subscribeMyGroups(uid, onUpdate) {
+    const path = 'groups';
+    const q = query(
+        collection(db, 'groups'),
+        where('memberIds', 'array-contains', uid),
+        limit(40)
+    );
+    return onSnapshot(
+        q,
+        (snap) => {
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => {
+                const aMs = a.lastMessageAt && a.lastMessageAt.toMillis ? a.lastMessageAt.toMillis() : 0;
+                const bMs = b.lastMessageAt && b.lastMessageAt.toMillis ? b.lastMessageAt.toMillis() : 0;
+                return bMs - aMs;
+            });
+            onUpdate(list);
+        },
+        (error) => {
+            handleFirestoreError(error, OperationType.LIST, path);
+        }
+    );
+}
+
+export async function listPublicGroups() {
+    const path = 'groups';
+    try {
+        const q = query(
+            collection(db, 'groups'),
+            where('visibility', '==', 'public'),
+            limit(40)
+        );
+        const snap = await getDocs(q);
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.memberIds ? b.memberIds.length : 0) - (a.memberIds ? a.memberIds.length : 0));
+        return list;
+    } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, path);
+    }
+}
+
+export function subscribeGroupDoc(groupId, onUpdate) {
+    const path = `groups/${groupId}`;
+    return onSnapshot(
+        doc(db, 'groups', groupId),
+        (snap) => {
+            onUpdate(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+        },
+        (error) => {
+            handleFirestoreError(error, OperationType.GET, path);
+        }
+    );
+}
+
+export function subscribeGroupMessages(groupId, onUpdate) {
+    const path = `groups/${groupId}/messages`;
+    const q = query(
+        collection(db, 'groups', groupId, 'messages'),
+        orderBy('createdAt', 'asc'),
+        limit(150)
+    );
+    return onSnapshot(
+        q,
+        (snap) => {
+            onUpdate(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        (error) => {
+            handleFirestoreError(error, OperationType.LIST, path);
+        }
+    );
+}
+
+export async function sendGroupMessage(groupId, myProfile, textRaw) {
+    const text = String(textRaw || '').trim().slice(0, MAX_MESSAGE_LENGTH);
+    if (!text) return;
+    const msgRef = doc(collection(db, 'groups', groupId, 'messages'));
+    const groupRef = doc(db, 'groups', groupId);
+
+    const batch = writeBatch(db);
+    batch.set(msgRef, {
+        senderId: myProfile.uid,
+        senderUsername: myProfile.username,
+        text,
+        createdAt: serverTimestamp()
+    });
+    batch.update(groupRef, {
+        lastMessageText: text.slice(0, 200),
+        lastMessageSenderName: myProfile.username,
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+    });
+
+    try {
+        await batch.commit();
+        return msgRef.id;
+    } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `groups/${groupId}/messages`);
+    }
+}
+
+export async function editGroupMessage(groupId, messageId, newTextRaw) {
+    const text = String(newTextRaw || '').trim().slice(0, MAX_MESSAGE_LENGTH);
+    if (!text) return;
+    const path = `groups/${groupId}/messages/${messageId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId, 'messages', messageId), {
+            text,
+            editedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deleteGroupMessageForMe(groupId, messageId, uid) {
+    if (!groupId || !messageId || !uid) return;
+    const path = `groups/${groupId}/messages/${messageId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId, 'messages', messageId), {
+            deletedFor: arrayUnion(uid)
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deleteGroupMessageForEveryone(groupId, messageId, currentPinnedId = null) {
+    if (!groupId || !messageId) return;
+    const path = `groups/${groupId}/messages/${messageId}`;
+    try {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'groups', groupId, 'messages', messageId));
+        if (currentPinnedId && currentPinnedId === messageId) {
+            batch.update(doc(db, 'groups', groupId), {
+                pinnedMessage: null,
+                updatedAt: serverTimestamp()
+            });
+        }
+        await batch.commit();
+    } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+    }
+}
+
+export async function pinGroupMessage(groupId, pinnedPayload) {
+    if (!groupId) return;
+    const path = `groups/${groupId}`;
+    const payload = pinnedPayload
+        ? {
+            id: String(pinnedPayload.id),
+            text: String(pinnedPayload.text || '').trim().slice(0, 300),
+            senderUsername: String(pinnedPayload.senderUsername || 'Member').trim().slice(0, 40),
+            pinnedBy: String(pinnedPayload.pinnedBy)
+        }
+        : null;
+    try {
+        await updateDoc(doc(db, 'groups', groupId), {
+            pinnedMessage: payload,
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function joinGroupDirectly(groupId, myProfile) {
+    if (!groupId || !myProfile || !myProfile.uid) return;
+    const path = `groups/${groupId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId), {
+            memberIds: arrayUnion(myProfile.uid),
+            [`memberUsernames.${myProfile.uid}`]: myProfile.username,
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function requestToJoinGroup(groupId, myProfile) {
+    if (!groupId || !myProfile || !myProfile.uid) return;
+    const path = `groups/${groupId}/joinRequests/${myProfile.uid}`;
+    const payload = {
+        uid: myProfile.uid,
+        username: myProfile.username,
+        displayName: myProfile.displayName || myProfile.username,
+        status: 'pending',
+        createdAt: serverTimestamp()
+    };
+    if (myProfile.photoUrl && isValidPhotoUrl(myProfile.photoUrl)) {
+        payload.photoUrl = myProfile.photoUrl;
+    }
+    try {
+        await setDoc(doc(db, 'groups', groupId, 'joinRequests', myProfile.uid), payload);
+    } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+    }
+}
+
+export async function getMyJoinRequest(groupId, uid) {
+    if (!groupId || !uid) return null;
+    try {
+        const snap = await getDoc(doc(db, 'groups', groupId, 'joinRequests', uid));
+        return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    } catch (_err) {
+        return null;
+    }
+}
+
+export function subscribeGroupJoinRequests(groupId, onUpdate) {
+    const path = `groups/${groupId}/joinRequests`;
+    return onSnapshot(
+        collection(db, 'groups', groupId, 'joinRequests'),
+        (snap) => {
+            onUpdate(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        (error) => {
+            handleFirestoreError(error, OperationType.LIST, path);
+        }
+    );
+}
+
+export async function approveGroupJoinRequest(groupId, reqEntry) {
+    if (!groupId || !reqEntry || !reqEntry.uid) return;
+    const path = `groups/${groupId}/joinRequests/${reqEntry.uid}`;
+    try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'groups', groupId), {
+            memberIds: arrayUnion(reqEntry.uid),
+            [`memberUsernames.${reqEntry.uid}`]: reqEntry.username,
+            updatedAt: serverTimestamp()
+        });
+        batch.delete(doc(db, 'groups', groupId, 'joinRequests', reqEntry.uid));
+        await batch.commit();
+    } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, path);
+    }
+}
+
+export async function declineGroupJoinRequest(groupId, requesterUid) {
+    if (!groupId || !requesterUid) return;
+    const path = `groups/${groupId}/joinRequests/${requesterUid}`;
+    try {
+        await deleteDoc(doc(db, 'groups', groupId, 'joinRequests', requesterUid));
+    } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+    }
+}
+
+export async function updateGroupSettings(groupId, { name, description, visibility, requireApproval }) {
+    const path = `groups/${groupId}`;
+    const patch = { updatedAt: serverTimestamp() };
+    if (typeof name === 'string' && name.trim().length >= 2) {
+        patch.name = name.trim().slice(0, 40);
+    }
+    if (typeof description === 'string') {
+        patch.description = description.trim().slice(0, 160);
+    }
+    if (visibility === 'public' || visibility === 'private') {
+        patch.visibility = visibility;
+    }
+    if (typeof requireApproval === 'boolean') {
+        patch.requireApproval = requireApproval;
+    }
+    try {
+        await updateDoc(doc(db, 'groups', groupId), patch);
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function setGroupAdminRole(groupId, targetUid, makeAdmin) {
+    if (!groupId || !targetUid) return;
+    const path = `groups/${groupId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId), {
+            adminIds: makeAdmin ? arrayUnion(targetUid) : arrayRemove(targetUid),
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function kickGroupMember(groupId, targetUid, actorIsOwner = false) {
+    if (!groupId || !targetUid) return;
+    const path = `groups/${groupId}`;
+    const patch = {
+        memberIds: arrayRemove(targetUid),
+        updatedAt: serverTimestamp()
+    };
+    if (actorIsOwner) {
+        patch.adminIds = arrayRemove(targetUid);
+    }
+    try {
+        await updateDoc(doc(db, 'groups', groupId), patch);
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function banGroupMember(groupId, targetUid, actorIsOwner = false) {
+    if (!groupId || !targetUid) return;
+    const path = `groups/${groupId}`;
+    const patch = {
+        memberIds: arrayRemove(targetUid),
+        bannedIds: arrayUnion(targetUid),
+        updatedAt: serverTimestamp()
+    };
+    if (actorIsOwner) {
+        patch.adminIds = arrayRemove(targetUid);
+    }
+    try {
+        await updateDoc(doc(db, 'groups', groupId), patch);
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function unbanGroupMember(groupId, targetUid) {
+    if (!groupId || !targetUid) return;
+    const path = `groups/${groupId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId), {
+            bannedIds: arrayRemove(targetUid),
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function leavePermanentGroup(groupId, uid) {
+    if (!groupId || !uid) return;
+    const path = `groups/${groupId}`;
+    try {
+        await updateDoc(doc(db, 'groups', groupId), {
+            memberIds: arrayRemove(uid),
+            adminIds: arrayRemove(uid),
+            updatedAt: serverTimestamp()
+        });
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
+export async function deletePermanentGroup(groupId) {
+    if (!groupId) return;
+    const path = `groups/${groupId}`;
+    try {
+        await deleteDoc(doc(db, 'groups', groupId));
+    } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
     }
 }
 

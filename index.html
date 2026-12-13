@@ -404,7 +404,21 @@
 
                     <div class="ws-section-divider" role="separator"></div>
 
-                    <!-- Rooms Section (Below DMs) -->
+                    <!-- Permanent Groups Section -->
+                    <section id="wsGroupsSection" class="ws-section" aria-label="Permanent groups">
+                        <div class="ws-section-head">
+                            <h2 class="ws-section-title">Groups</h2>
+                            <span class="ws-section-meta">Permanent</span>
+                        </div>
+
+                        <div id="wsGroupsList" class="ws-dm-list" aria-live="polite">
+                            <p class="empty-hint">No groups yet. Tap the + button below to create or explore permanent groups.</p>
+                        </div>
+                    </section>
+
+                    <div class="ws-section-divider" role="separator"></div>
+
+                    <!-- Rooms Section (Below Groups) -->
                     <section class="ws-section ws-rooms-section" aria-label="Rooms">
                         <div class="ws-section-head">
                             <h2 class="ws-section-title">Rooms</h2>
@@ -470,6 +484,19 @@
                         </div>
                     </section>
                 </div>
+
+                <!-- Circular + FAB for Permanent Groups -->
+                <button
+                    type="button"
+                    id="wsCreateGroupFab"
+                    class="ws-fab"
+                    aria-label="Create or explore permanent groups"
+                    title="Create permanent group"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14M5 12h14"></path>
+                    </svg>
+                </button>
 
                 <!-- Dedicated Search Popup (Covers Left Pane on Tablet/Desktop, Full Screen on Mobile) -->
                 <div
@@ -562,6 +589,18 @@
                             </span>
                         </button>
 
+                        <!-- Clickable Permanent Group Header Identity (Opens Group Details & Moderation) -->
+                        <button type="button" id="wsGroupHeaderBtn" class="ws-peer-header-btn hidden" title="Group details and moderation">
+                            <span id="wsGroupAvatar" class="avatar avatar-md" aria-hidden="true"></span>
+                            <span class="chat-info">
+                                <span class="ws-group-title-row">
+                                    <span id="wsGroupHeading" class="ws-chat-title">Group</span>
+                                    <span id="wsGroupReqBadge" class="req-count-badge hidden" title="Pending join requests">0</span>
+                                </span>
+                                <span id="wsGroupSubtitle" class="ws-group-subtitle">Permanent group</span>
+                            </span>
+                        </button>
+
                         <!-- Room Header Identity -->
                         <div id="wsRoomHeaderInfo" class="chat-info hidden">
                             <h2 id="wsRoomHeading">Room</h2>
@@ -572,6 +611,25 @@
                         </div>
 
                         <div class="header-actions">
+                            <button type="button" id="wsClearDmBtn" class="icon-btn hidden" aria-label="Delete all messages in DM" title="Delete all messages">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                    <path d="M10 11v6M14 11v6"></path>
+                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                                </svg>
+                            </button>
+
+                            <button type="button" id="wsShareGroupBtn" class="icon-btn hidden" aria-label="Share group invite link" title="Share group invite link">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="18" cy="5" r="3"></circle>
+                                    <circle cx="6" cy="12" r="3"></circle>
+                                    <circle cx="18" cy="19" r="3"></circle>
+                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                </svg>
+                            </button>
+
                             <button type="button" id="wsShareRoomBtn" class="icon-btn hidden" aria-label="Share room link" title="Share room link">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <circle cx="18" cy="5" r="3"></circle>
@@ -598,9 +656,40 @@
                         </div>
                     </header>
 
+                    <!-- Pinned Message Bar -->
+                    <div id="wsPinnedBar" class="pinned-bar hidden" aria-live="polite">
+                        <button type="button" id="wsPinnedJumpBtn" class="pinned-bar-btn" title="Jump to pinned message">
+                            <svg class="pinned-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="17" x2="12" y2="22"></line>
+                                <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+                            </svg>
+                            <span class="pinned-bar-copy">
+                                <span class="pinned-bar-label">Pinned message</span>
+                                <span id="wsPinnedText" class="pinned-bar-text"></span>
+                            </span>
+                        </button>
+                        <button type="button" id="wsUnpinBtn" class="icon-btn-sm pinned-bar-unpin hidden" aria-label="Unpin message" title="Unpin message">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 6L6 18M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+
                     <section class="messages" id="wsMessages" aria-live="polite" aria-label="Message history"></section>
 
                     <footer class="message-area">
+                        <div id="wsEditBanner" class="edit-banner hidden" role="status">
+                            <div class="edit-banner-copy">
+                                <span class="edit-banner-label">Editing message</span>
+                                <span id="wsEditPreview" class="edit-banner-text"></span>
+                            </div>
+                            <button type="button" id="wsCancelEditBtn" class="icon-btn-sm" aria-label="Cancel editing" title="Cancel edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M18 6L6 18M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+
                         <div class="composer-shell">
                             <input
                                 type="text"
@@ -685,6 +774,11 @@
                     <div class="rail-section rail-participants-section">
                         <p class="rail-label">People in room</p>
                         <ul id="railParticipantsList" class="participants-list"></ul>
+                    </div>
+
+                    <div id="railRoomBannedBlock" class="rail-section hidden">
+                        <p class="rail-label">Banned from room</p>
+                        <ul id="railRoomBannedList" class="participants-list"></ul>
                     </div>
                 </div>
 
@@ -787,6 +881,25 @@
                     </div>
                 </header>
 
+                <!-- Guest Room Pinned Message Bar -->
+                <div id="guestPinnedBar" class="pinned-bar hidden" aria-live="polite">
+                    <button type="button" id="guestPinnedJumpBtn" class="pinned-bar-btn" title="Jump to pinned message">
+                        <svg class="pinned-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="17" x2="12" y2="22"></line>
+                            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+                        </svg>
+                        <span class="pinned-bar-copy">
+                            <span class="pinned-bar-label">Pinned message</span>
+                            <span id="guestPinnedText" class="pinned-bar-text"></span>
+                        </span>
+                    </button>
+                    <button type="button" id="guestUnpinBtn" class="icon-btn-sm pinned-bar-unpin hidden" aria-label="Unpin message" title="Unpin message">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6L6 18M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
                 <!-- MESSAGES -->
                 <section
                     class="messages"
@@ -801,6 +914,18 @@
 
                 <!-- MESSAGE INPUT -->
                 <footer class="message-area">
+                    <div id="guestEditBanner" class="edit-banner hidden" role="status">
+                        <div class="edit-banner-copy">
+                            <span class="edit-banner-label">Editing message</span>
+                            <span id="guestEditPreview" class="edit-banner-text"></span>
+                        </div>
+                        <button type="button" id="guestCancelEditBtn" class="icon-btn-sm" aria-label="Cancel editing" title="Cancel edit">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 6L6 18M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+
                     <div class="composer-shell">
                         <input
                             type="text"
@@ -1287,6 +1412,11 @@
                     <p class="rail-label">People in room</p>
                     <ul id="sheetParticipantsList" class="participants-list"></ul>
                 </div>
+
+                <div id="sheetRoomBannedBlock" class="sheet-participants hidden">
+                    <p class="rail-label">Banned from room</p>
+                    <ul id="sheetRoomBannedList" class="participants-list"></ul>
+                </div>
             </div>
 
             <div class="sheet-actions">
@@ -1358,6 +1488,337 @@
             <button type="button" id="inviteSignInBtn" class="m3-btn m3-btn-tonal">
                 <span>Sign In to Join with Your Profile</span>
             </button>
+        </div>
+    </div>
+
+    <!-- =========================
+         MESSAGE ACTIONS SHEET
+    ========================== -->
+    <div id="messageActionOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet action-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="msgActionTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="msgActionTitle">Message options</h3>
+                <button type="button" id="closeMessageAction" class="icon-btn-sm" aria-label="Close message options">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <p id="msgActionPreview" class="msg-action-preview"></p>
+
+            <div class="msg-action-list">
+                <button type="button" id="msgActionEditBtn" class="msg-action-item hidden">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+                    </svg>
+                    <span>Edit message</span>
+                </button>
+
+                <button type="button" id="msgActionPinBtn" class="msg-action-item hidden">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="17" x2="12" y2="22"></line>
+                        <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+                    </svg>
+                    <span id="msgActionPinLabel">Pin message</span>
+                </button>
+
+                <button type="button" id="msgActionDeleteMeBtn" class="msg-action-item">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                        <path d="M1 1l22 22"></path>
+                    </svg>
+                    <span>Delete for me</span>
+                </button>
+
+                <button type="button" id="msgActionDeleteAllBtn" class="msg-action-item danger hidden">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                        <path d="M10 11v6M14 11v6"></path>
+                    </svg>
+                    <span>Delete for everyone</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         DELETE ALL DM MESSAGES MODAL
+    ========================== -->
+    <div id="clearDmOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet action-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="clearDmTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="clearDmTitle">Delete all messages</h3>
+                <button type="button" id="closeClearDm" class="icon-btn-sm" aria-label="Close delete confirmation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <p id="clearDmSubtitle" class="auth-intro">
+                Choose whether to clear this conversation only for yourself or permanently delete all messages for both people.
+            </p>
+
+            <div class="sheet-actions">
+                <button type="button" id="clearDmForMeBtn" class="m3-btn m3-btn-tonal">
+                    <span>Delete all for me</span>
+                </button>
+                <button type="button" id="clearDmForEveryoneBtn" class="m3-btn m3-btn-danger-ghost">
+                    <span>Delete all for everyone</span>
+                </button>
+                <button type="button" id="clearDmCancelBtn" class="m3-btn m3-btn-ghost">
+                    <span>Cancel</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         CREATE / EXPLORE PERMANENT GROUPS MODAL (+ FAB)
+    ========================== -->
+    <div id="createGroupOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="createGroupTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="createGroupTitle">Permanent Groups</h3>
+                <button type="button" id="closeCreateGroup" class="icon-btn-sm" aria-label="Close groups dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="segmented-control compact" role="tablist" aria-label="Group actions">
+                <button type="button" role="tab" id="groupTabCreate" class="segment-btn active" aria-selected="true">Create Group</button>
+                <button type="button" role="tab" id="groupTabExplore" class="segment-btn" aria-selected="false">Explore Public</button>
+            </div>
+
+            <!-- TAB 1: CREATE PERMANENT GROUP -->
+            <div id="groupCreatePanel" role="tabpanel" aria-labelledby="groupTabCreate">
+                <form id="createGroupForm" class="auth-form" novalidate>
+                    <div class="form-field">
+                        <label for="groupNameInput" class="field-label">Group name</label>
+                        <input
+                            type="text"
+                            id="groupNameInput"
+                            class="m3-input"
+                            placeholder="e.g. Design Lounge or Study Squad"
+                            maxlength="40"
+                            autocomplete="off"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="groupDescInput" class="field-label">Description <span class="optional-tag">optional</span></label>
+                        <textarea
+                            id="groupDescInput"
+                            class="m3-input m3-textarea"
+                            rows="2"
+                            maxlength="160"
+                            placeholder="What is this group about?"
+                        ></textarea>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="settings-card-header">
+                            <p class="settings-card-title">Visibility</p>
+                            <p id="groupVisHint" class="settings-card-desc">Public groups appear in Explore Public and can also be joined via invite link.</p>
+                        </div>
+                        <div class="segmented-control compact" role="radiogroup" aria-label="Group visibility">
+                            <button type="button" id="groupVisPublic" class="segment-btn active" aria-pressed="true">Public</button>
+                            <button type="button" id="groupVisPrivate" class="segment-btn" aria-pressed="false">Private (Link only)</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="settings-toggle-row">
+                            <div>
+                                <p class="settings-card-title">Require join approval</p>
+                                <p class="settings-card-desc">Even with the invite link, new members must be approved by the owner or an admin.</p>
+                            </div>
+                            <button
+                                type="button"
+                                id="groupApprovalToggle"
+                                class="m3-switch"
+                                role="switch"
+                                aria-checked="false"
+                                aria-label="Require join approval"
+                            >
+                                <span class="m3-switch-thumb"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p id="createGroupError" class="inline-error" role="alert" aria-live="polite"></p>
+
+                    <button type="submit" id="createGroupSubmit" class="m3-btn m3-btn-primary">
+                        <span>Create Permanent Group</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- TAB 2: EXPLORE PUBLIC GROUPS -->
+            <div id="groupExplorePanel" class="hidden" role="tabpanel" aria-labelledby="groupTabExplore">
+                <div class="group-explore-head">
+                    <p class="panel-subtitle">Public permanent groups anyone can discover.</p>
+                    <button type="button" id="refreshPublicGroupsBtn" class="m3-btn m3-btn-tonal-sm">
+                        Refresh
+                    </button>
+                </div>
+                <div id="publicGroupsList" class="dm-results-list" aria-live="polite">
+                    <p class="empty-hint">Loading public groups...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         PERMANENT GROUP DETAILS & MODERATION SHEET
+    ========================== -->
+    <div id="groupInfoOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet settings-sheet" role="dialog" aria-modal="true" aria-labelledby="groupInfoName">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3>Group details</h3>
+                <button type="button" id="closeGroupInfo" class="icon-btn-sm" aria-label="Close group details">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="sheet-body group-info-body">
+                <div class="peer-profile-head">
+                    <span id="groupInfoAvatar" class="avatar avatar-lg" aria-hidden="true"></span>
+                    <div class="peer-profile-names">
+                        <div class="group-info-title-row">
+                            <p id="groupInfoName" class="peer-display-name">Group</p>
+                            <span id="groupInfoVisibilityBadge" class="group-vis-badge">Public</span>
+                        </div>
+                        <p id="groupInfoCode" class="rail-dm-handle">GRP_--------</p>
+                    </div>
+                </div>
+                <p id="groupInfoDesc" class="peer-bio hidden"></p>
+
+                <button type="button" id="groupInfoShareLinkBtn" class="m3-btn m3-btn-tonal">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3"></circle>
+                        <circle cx="6" cy="12" r="3"></circle>
+                        <circle cx="18" cy="19" r="3"></circle>
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    <span>Copy &amp; Share Invite Link</span>
+                </button>
+
+                <!-- Owner Controls (Visibility + Require Approval) -->
+                <div id="groupOwnerSettingsCard" class="settings-card hidden">
+                    <div class="settings-card-header">
+                        <p class="settings-card-title">Owner settings</p>
+                        <p class="settings-card-desc">Control who can discover and join this permanent group.</p>
+                    </div>
+                    <div class="segmented-control compact" role="radiogroup" aria-label="Change group visibility">
+                        <button type="button" id="groupEditVisPublic" class="segment-btn active" aria-pressed="true">Public</button>
+                        <button type="button" id="groupEditVisPrivate" class="segment-btn" aria-pressed="false">Private</button>
+                    </div>
+                    <div class="settings-toggle-row group-owner-toggle-row">
+                        <div>
+                            <p class="settings-card-title">Require join approval</p>
+                            <p class="settings-card-desc">Hold invite link joins for owner/admin approval.</p>
+                        </div>
+                        <button
+                            type="button"
+                            id="groupEditApprovalToggle"
+                            class="m3-switch"
+                            role="switch"
+                            aria-checked="false"
+                            aria-label="Require join approval"
+                        >
+                            <span class="m3-switch-thumb"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pending Join Requests (Owner & Admins only) -->
+                <div id="groupRequestsBlock" class="sheet-participants hidden">
+                    <div class="ws-section-head">
+                        <p class="rail-label">Pending join requests</p>
+                        <span id="groupRequestsCount" class="req-count-badge">0</span>
+                    </div>
+                    <ul id="groupRequestsList" class="participants-list"></ul>
+                </div>
+
+                <!-- Members & Moderation -->
+                <div id="groupMembersBlock" class="sheet-participants">
+                    <div class="ws-section-head">
+                        <p class="rail-label">Members</p>
+                        <span id="groupMembersCount" class="ws-section-meta">0</span>
+                    </div>
+                    <ul id="groupMembersList" class="participants-list"></ul>
+                </div>
+
+                <!-- Banned Users (Owner & Admins only) -->
+                <div id="groupBannedBlock" class="sheet-participants hidden">
+                    <p class="rail-label">Banned users</p>
+                    <ul id="groupBannedList" class="participants-list"></ul>
+                </div>
+            </div>
+
+            <div class="sheet-actions">
+                <button type="button" id="groupLeaveBtn" class="m3-btn m3-btn-danger-ghost hidden">
+                    <span>Leave group</span>
+                </button>
+                <button type="button" id="groupDeleteBtn" class="m3-btn m3-btn-danger-ghost hidden">
+                    <span>Delete permanent group</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         PERMANENT GROUP INVITE LINK MODAL (/?group=...)
+    ========================== -->
+    <div id="groupInviteOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet invite-join-sheet" role="dialog" aria-modal="true" aria-labelledby="groupInviteName">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3>Group invite</h3>
+                <button type="button" id="closeGroupInvite" class="icon-btn-sm" aria-label="Close group invite">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="viewer-hero">
+                <span id="groupInviteAvatar" class="avatar avatar-xl" aria-hidden="true"></span>
+                <h4 id="groupInviteName" class="viewer-display-name">Group</h4>
+                <p id="groupInviteMeta" class="viewer-username">Private group · Approval required</p>
+            </div>
+
+            <p id="groupInviteDesc" class="auth-intro hidden"></p>
+            <p id="groupInviteStatus" class="field-hint hidden"></p>
+            <p id="groupInviteError" class="inline-error" role="alert" aria-live="polite"></p>
+
+            <div class="sheet-actions">
+                <button type="button" id="groupInviteActionBtn" class="m3-btn m3-btn-primary">
+                    <span>Join Group</span>
+                </button>
+                <button type="button" id="groupInviteSignInBtn" class="m3-btn m3-btn-primary hidden">
+                    <span>Sign In to Join Group</span>
+                </button>
+            </div>
         </div>
     </div>
 

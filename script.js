@@ -25,10 +25,42 @@ import {
     subscribeDmMessages,
     sendDirectMessage,
     markDmMessagesAsSeen,
+    subscribeDmThread,
+    editDirectMessage,
+    deleteDirectMessageForMe,
+    deleteDirectMessageForEveryone,
+    pinDirectMessage,
+    clearAllDmMessagesForMe,
+    deleteAllDmMessagesForEveryone,
+    createPermanentGroup,
+    getGroupById,
+    subscribeMyGroups,
+    listPublicGroups,
+    subscribeGroupDoc,
+    subscribeGroupMessages,
+    sendGroupMessage,
+    editGroupMessage,
+    deleteGroupMessageForMe,
+    deleteGroupMessageForEveryone,
+    pinGroupMessage,
+    joinGroupDirectly,
+    requestToJoinGroup,
+    getMyJoinRequest,
+    subscribeGroupJoinRequests,
+    approveGroupJoinRequest,
+    declineGroupJoinRequest,
+    updateGroupSettings,
+    setGroupAdminRole,
+    kickGroupMember,
+    banGroupMember,
+    unbanGroupMember,
+    leavePermanentGroup,
+    deletePermanentGroup,
     archiveRoomMessage,
     loadSavedRooms,
     loadSavedRoomMessages,
     firebaseProjectId,
+    GROUP_ID_REGEX,
     MAX_BIO_LENGTH,
     MAX_PHOTO_URL_LENGTH
 } from './firebase-client.js';
@@ -54,6 +86,8 @@ const wsDmSearchInput = document.getElementById("wsDmSearchInput");
 const wsDmSearchBtn = document.getElementById("wsDmSearchBtn");
 const wsDmSearchResults = document.getElementById("wsDmSearchResults");
 const wsDmInboxList = document.getElementById("wsDmInboxList");
+const wsGroupsList = document.getElementById("wsGroupsList");
+const wsCreateGroupFab = document.getElementById("wsCreateGroupFab");
 const wsCreateRoom = document.getElementById("wsCreateRoom");
 const wsRoomContainer = document.getElementById("wsRoomContainer");
 const wsGeneratedCode = document.getElementById("wsGeneratedCode");
@@ -75,13 +109,27 @@ const wsPeerHeaderBtn = document.getElementById("wsPeerHeaderBtn");
 const wsChatAvatar = document.getElementById("wsChatAvatar");
 const wsChatPeerName = document.getElementById("wsChatPeerName");
 const wsChatPeerStatus = document.getElementById("wsChatPeerStatus");
+const wsGroupHeaderBtn = document.getElementById("wsGroupHeaderBtn");
+const wsGroupAvatar = document.getElementById("wsGroupAvatar");
+const wsGroupHeading = document.getElementById("wsGroupHeading");
+const wsGroupSubtitle = document.getElementById("wsGroupSubtitle");
+const wsGroupReqBadge = document.getElementById("wsGroupReqBadge");
 const wsRoomHeaderInfo = document.getElementById("wsRoomHeaderInfo");
 const wsRoomHeading = document.getElementById("wsRoomHeading");
 const wsRoomStatus = document.getElementById("wsRoomStatus");
+const wsClearDmBtn = document.getElementById("wsClearDmBtn");
+const wsShareGroupBtn = document.getElementById("wsShareGroupBtn");
 const wsShareRoomBtn = document.getElementById("wsShareRoomBtn");
 const wsCopyRoomCodeBtn = document.getElementById("wsCopyRoomCodeBtn");
 const wsChatInfoBtn = document.getElementById("wsChatInfoBtn");
+const wsPinnedBar = document.getElementById("wsPinnedBar");
+const wsPinnedJumpBtn = document.getElementById("wsPinnedJumpBtn");
+const wsPinnedText = document.getElementById("wsPinnedText");
+const wsUnpinBtn = document.getElementById("wsUnpinBtn");
 const wsMessages = document.getElementById("wsMessages");
+const wsEditBanner = document.getElementById("wsEditBanner");
+const wsEditPreview = document.getElementById("wsEditPreview");
+const wsCancelEditBtn = document.getElementById("wsCancelEditBtn");
 const wsMessageInput = document.getElementById("wsMessageInput");
 const wsSendMessage = document.getElementById("wsSendMessage");
 
@@ -140,6 +188,13 @@ const dmInboxList = document.getElementById("dmInboxList");
 const messageInput = document.getElementById("messageInput");
 const sendMessage = document.getElementById("sendMessage");
 const messages = document.getElementById("messages");
+const guestPinnedBar = document.getElementById("guestPinnedBar");
+const guestPinnedJumpBtn = document.getElementById("guestPinnedJumpBtn");
+const guestPinnedText = document.getElementById("guestPinnedText");
+const guestUnpinBtn = document.getElementById("guestUnpinBtn");
+const guestEditBanner = document.getElementById("guestEditBanner");
+const guestEditPreview = document.getElementById("guestEditPreview");
+const guestCancelEditBtn = document.getElementById("guestCancelEditBtn");
 const connectionStatus = document.getElementById("connectionStatus");
 const chatHeaderAvatar = document.getElementById("chatHeaderAvatar");
 const chatRoomHeading = document.getElementById("chatRoomHeading");
@@ -155,6 +210,8 @@ const railCapacityText = document.getElementById("railCapacityText");
 const railConnectionStatus = document.getElementById("railConnectionStatus");
 const sessionMessageCount = document.getElementById("sessionMessageCount");
 const railParticipantsList = document.getElementById("railParticipantsList");
+const railRoomBannedBlock = document.getElementById("railRoomBannedBlock");
+const railRoomBannedList = document.getElementById("railRoomBannedList");
 const railDmAvatar = document.getElementById("railDmAvatar");
 const railDmUsername = document.getElementById("railDmUsername");
 const railDmDisplayName = document.getElementById("railDmDisplayName");
@@ -188,6 +245,8 @@ const sheetCapacityValue = document.getElementById("sheetCapacityValue");
 const sheetMessageCount = document.getElementById("sheetMessageCount");
 const sheetParticipantsBlock = document.getElementById("sheetParticipantsBlock");
 const sheetParticipantsList = document.getElementById("sheetParticipantsList");
+const sheetRoomBannedBlock = document.getElementById("sheetRoomBannedBlock");
+const sheetRoomBannedList = document.getElementById("sheetRoomBannedList");
 const sheetReconnectBtn = document.getElementById("sheetReconnectBtn");
 const sheetClearChat = document.getElementById("sheetClearChat");
 const sheetLeaveRoom = document.getElementById("sheetLeaveRoom");
@@ -268,6 +327,74 @@ const inviteJoinError = document.getElementById("inviteJoinError");
 const inviteJoinSubmit = document.getElementById("inviteJoinSubmit");
 const inviteSignInBtn = document.getElementById("inviteSignInBtn");
 
+// Message Actions, Clear DM, and Permanent Group Modals
+const messageActionOverlay = document.getElementById("messageActionOverlay");
+const closeMessageAction = document.getElementById("closeMessageAction");
+const msgActionPreview = document.getElementById("msgActionPreview");
+const msgActionEditBtn = document.getElementById("msgActionEditBtn");
+const msgActionPinBtn = document.getElementById("msgActionPinBtn");
+const msgActionPinLabel = document.getElementById("msgActionPinLabel");
+const msgActionDeleteMeBtn = document.getElementById("msgActionDeleteMeBtn");
+const msgActionDeleteAllBtn = document.getElementById("msgActionDeleteAllBtn");
+
+const clearDmOverlay = document.getElementById("clearDmOverlay");
+const closeClearDm = document.getElementById("closeClearDm");
+const clearDmSubtitle = document.getElementById("clearDmSubtitle");
+const clearDmForMeBtn = document.getElementById("clearDmForMeBtn");
+const clearDmForEveryoneBtn = document.getElementById("clearDmForEveryoneBtn");
+const clearDmCancelBtn = document.getElementById("clearDmCancelBtn");
+
+const createGroupOverlay = document.getElementById("createGroupOverlay");
+const closeCreateGroup = document.getElementById("closeCreateGroup");
+const groupTabCreate = document.getElementById("groupTabCreate");
+const groupTabExplore = document.getElementById("groupTabExplore");
+const groupCreatePanel = document.getElementById("groupCreatePanel");
+const groupExplorePanel = document.getElementById("groupExplorePanel");
+const createGroupForm = document.getElementById("createGroupForm");
+const groupNameInput = document.getElementById("groupNameInput");
+const groupDescInput = document.getElementById("groupDescInput");
+const groupVisPublic = document.getElementById("groupVisPublic");
+const groupVisPrivate = document.getElementById("groupVisPrivate");
+const groupVisHint = document.getElementById("groupVisHint");
+const groupApprovalToggle = document.getElementById("groupApprovalToggle");
+const createGroupError = document.getElementById("createGroupError");
+const createGroupSubmit = document.getElementById("createGroupSubmit");
+const refreshPublicGroupsBtn = document.getElementById("refreshPublicGroupsBtn");
+const publicGroupsList = document.getElementById("publicGroupsList");
+
+const groupInfoOverlay = document.getElementById("groupInfoOverlay");
+const closeGroupInfo = document.getElementById("closeGroupInfo");
+const groupInfoAvatar = document.getElementById("groupInfoAvatar");
+const groupInfoName = document.getElementById("groupInfoName");
+const groupInfoVisibilityBadge = document.getElementById("groupInfoVisibilityBadge");
+const groupInfoCode = document.getElementById("groupInfoCode");
+const groupInfoDesc = document.getElementById("groupInfoDesc");
+const groupInfoShareLinkBtn = document.getElementById("groupInfoShareLinkBtn");
+const groupOwnerSettingsCard = document.getElementById("groupOwnerSettingsCard");
+const groupEditVisPublic = document.getElementById("groupEditVisPublic");
+const groupEditVisPrivate = document.getElementById("groupEditVisPrivate");
+const groupEditApprovalToggle = document.getElementById("groupEditApprovalToggle");
+const groupRequestsBlock = document.getElementById("groupRequestsBlock");
+const groupRequestsCount = document.getElementById("groupRequestsCount");
+const groupRequestsList = document.getElementById("groupRequestsList");
+const groupMembersCount = document.getElementById("groupMembersCount");
+const groupMembersList = document.getElementById("groupMembersList");
+const groupBannedBlock = document.getElementById("groupBannedBlock");
+const groupBannedList = document.getElementById("groupBannedList");
+const groupLeaveBtn = document.getElementById("groupLeaveBtn");
+const groupDeleteBtn = document.getElementById("groupDeleteBtn");
+
+const groupInviteOverlay = document.getElementById("groupInviteOverlay");
+const closeGroupInvite = document.getElementById("closeGroupInvite");
+const groupInviteAvatar = document.getElementById("groupInviteAvatar");
+const groupInviteName = document.getElementById("groupInviteName");
+const groupInviteMeta = document.getElementById("groupInviteMeta");
+const groupInviteDesc = document.getElementById("groupInviteDesc");
+const groupInviteStatus = document.getElementById("groupInviteStatus");
+const groupInviteError = document.getElementById("groupInviteError");
+const groupInviteActionBtn = document.getElementById("groupInviteActionBtn");
+const groupInviteSignInBtn = document.getElementById("groupInviteSignInBtn");
+
 // Theme toggles & snackbar
 const themeToggles = document.querySelectorAll(".theme-toggle");
 const snackbar = document.getElementById("snackbar");
@@ -280,6 +407,7 @@ const snackbar = document.getElementById("snackbar");
 const SERVER_URL = "wss://chatsphere-server.ayushranjan1492008.workers.dev";
 const THEME_STORAGE_KEY = "chatsphere-theme-v2";
 const MAX_ROOM_USERS = 20;
+const ROOM_CTRL_PREFIX = "@@CS_CTRL@@";
 
 let firebaseReady = false;
 let authReady = false;
@@ -293,26 +421,53 @@ let isCompletingSignUp = false;
 let activeGuestUsername = null;
 
 // Active chat mode state
-let chatMode = null; // "room" | "dm" | null
+let chatMode = null; // "room" | "dm" | "group" | null
 
-// Room state
+// Room state & moderation
 let socket = null;
 let currentRoom = null;
+let roomCreatedByMeCode = null;
 let roomParticipants = []; // [{ username, isGuest }]
 let roomMaxUsers = MAX_ROOM_USERS;
 let intentionalClose = false;
-let roomMessageElements = new Map(); // id -> { row, tickEl }
+let roomMessageElements = new Map(); // id -> { row, tickEl, bubbleEl, metaEl, editedEl }
+let roomMessagesStore = new Map(); // id -> { id, text, senderUsername, isSelf, isEdited, row, bubbleEl, metaEl, editedEl }
 let pendingRoomSeenIds = new Set();
+let roomOwnerName = null;
+let roomAdmins = new Set(); // lowercase usernames
+let roomBannedUsers = new Set(); // lowercase usernames
+let roomPinnedMessage = null; // { id, text, senderUsername, pinnedBy } | null
 
 // DM state
 let activeDm = null; // { id, otherUid, otherUsername, otherDisplayName }
+let activeDmDoc = null;
 let dmInboxUnsubscribe = null;
+let dmThreadUnsubscribe = null;
 let dmMessagesUnsubscribe = null;
 let dmPeerPresenceUnsubscribe = null;
 let dmInboxPresenceMap = new Map(); // usernameLower -> { unsub, data }
 let latestDmThreads = [];
+let latestDmMessages = [];
 let markingSeenIds = new Set();
 let pendingDmSeen = { dmId: null, ids: new Set(), updateThreadPreview: false };
+
+// Permanent Group state
+let myGroupsList = [];
+let myGroupsUnsubscribe = null;
+let activeGroup = null;
+let groupDocUnsubscribe = null;
+let groupMessagesUnsubscribe = null;
+let groupRequestsUnsubscribe = null;
+let activeGroupRequests = [];
+let latestGroupMessages = [];
+let draftGroupVisibility = "public";
+let draftGroupRequireApproval = false;
+let activeInviteGroup = null;
+let pendingDeleteGroupConfirm = false;
+
+// Message actions & editing state
+let editingMessage = null; // { mode: "dm"|"group"|"room", id, text } | null
+let selectedActionMessage = null; // { mode, id, text, senderUsername, senderId, isSelf } | null
 
 let messageCount = 0;
 let snackbarTimer = null;
@@ -418,6 +573,16 @@ function extractInviteRoomCodeFromUrl() {
     }
 }
 
+function extractInviteGroupIdFromUrl() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get("group") || "").trim();
+        return GROUP_ID_REGEX.test(raw) ? raw : null;
+    } catch (_err) {
+        return null;
+    }
+}
+
 function clearInviteParamFromUrl() {
     try {
         const url = new URL(window.location.href);
@@ -430,7 +595,20 @@ function clearInviteParamFromUrl() {
     }
 }
 
+function clearGroupInviteParamFromUrl() {
+    try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("group")) {
+            url.searchParams.delete("group");
+            window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+    } catch (_err) {
+        // Ignore history restrictions in sandboxed contexts
+    }
+}
+
 let pendingInviteRoomCode = extractInviteRoomCodeFromUrl();
+let pendingInviteGroupId = extractInviteGroupIdFromUrl();
 
 function isSignedInWorkspace() {
     return Boolean(currentUserProfile);
@@ -717,10 +895,12 @@ function appendChatBubble({
     isGuestSender = false,
     showAvatar = false,
     timeDate,
-    tickStatus
+    tickStatus,
+    isEdited = false,
+    messageMeta = null
 }) {
     const container = getActiveMessagesContainer();
-    if (!container) return { row: null, tickEl: null };
+    if (!container) return { row: null, tickEl: null, bubbleEl: null, metaEl: null, editedEl: null };
 
     const row = document.createElement("div");
     row.className = showAvatar ? `message-row ${direction} has-avatar` : `message-row ${direction}`;
@@ -804,7 +984,38 @@ function appendChatBubble({
     const bubble = document.createElement("div");
     bubble.className = `message ${direction}`;
     bubble.textContent = text;
-    bodyEl.appendChild(bubble);
+
+    if (messageMeta && messageMeta.id) {
+        const bubbleWrap = document.createElement("div");
+        bubbleWrap.className = "message-bubble-wrap";
+        bubbleWrap.appendChild(bubble);
+
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "msg-more-btn";
+        moreBtn.setAttribute("aria-label", "Message options");
+        moreBtn.title = "Message options";
+        moreBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>`;
+
+        const getFreshMeta = () => ({
+            ...messageMeta,
+            text: bubble.textContent || messageMeta.text
+        });
+
+        moreBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openMessageActionMenu(getFreshMeta());
+        });
+        bubble.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            openMessageActionMenu(getFreshMeta());
+        });
+
+        bubbleWrap.appendChild(moreBtn);
+        bodyEl.appendChild(bubbleWrap);
+    } else {
+        bodyEl.appendChild(bubble);
+    }
 
     const meta = document.createElement("div");
     meta.className = "message-meta";
@@ -813,6 +1024,14 @@ function appendChatBubble({
     time.className = "message-time";
     time.textContent = formatTime(timeDate);
     meta.appendChild(time);
+
+    let editedEl = null;
+    if (isEdited) {
+        editedEl = document.createElement("span");
+        editedEl.className = "message-edited-tag";
+        editedEl.textContent = "edited";
+        meta.appendChild(editedEl);
+    }
 
     let tickEl = null;
     if (direction === "sent" && tickStatus) {
@@ -826,7 +1045,7 @@ function appendChatBubble({
     }
     container.appendChild(row);
 
-    // Fetch public profile photo & display name asynchronously for registered room senders
+    // Fetch public profile photo & display name asynchronously for registered senders
     if (showAvatar && isRegisteredSender) {
         fetchCachedPublicProfile(cleanUsername);
     }
@@ -835,7 +1054,7 @@ function appendChatBubble({
     updateMessageCountDisplay();
     container.scrollTop = container.scrollHeight;
 
-    return { row, tickEl };
+    return { row, tickEl, bubbleEl: bubble, metaEl: meta, editedEl };
 }
 
 
@@ -1535,7 +1754,7 @@ if (viewerMessageBtn) {
 
 function syncWorkspaceRightPaneUI() {
     if (!workspaceScreen || !isSignedInWorkspace()) return;
-    const hasActiveChat = chatMode === "dm" || chatMode === "room";
+    const hasActiveChat = chatMode === "dm" || chatMode === "room" || chatMode === "group";
 
     wsEmptyState.classList.toggle("hidden", hasActiveChat);
     wsChatView.classList.toggle("hidden", !hasActiveChat);
@@ -1543,10 +1762,17 @@ function syncWorkspaceRightPaneUI() {
 
     if (hasActiveChat) {
         const isDm = chatMode === "dm";
+        const isRoom = chatMode === "room";
+        const isGroup = chatMode === "group";
+
         wsPeerHeaderBtn.classList.toggle("hidden", !isDm);
-        wsRoomHeaderInfo.classList.toggle("hidden", isDm);
-        if (wsShareRoomBtn) wsShareRoomBtn.classList.toggle("hidden", isDm);
-        wsCopyRoomCodeBtn.classList.toggle("hidden", isDm);
+        if (wsGroupHeaderBtn) wsGroupHeaderBtn.classList.toggle("hidden", !isGroup);
+        wsRoomHeaderInfo.classList.toggle("hidden", !isRoom);
+
+        if (wsClearDmBtn) wsClearDmBtn.classList.toggle("hidden", !isDm);
+        if (wsShareGroupBtn) wsShareGroupBtn.classList.toggle("hidden", !isGroup);
+        if (wsShareRoomBtn) wsShareRoomBtn.classList.toggle("hidden", !isRoom);
+        wsCopyRoomCodeBtn.classList.toggle("hidden", !isRoom);
     }
 }
 
@@ -1602,6 +1828,9 @@ function renderAuthStateUI() {
         closeWsSearchOverlay();
         if (wsDmInboxList) {
             wsDmInboxList.innerHTML = '<p class="empty-hint">No direct messages yet. Tap Search above to find people and start chatting.</p>';
+        }
+        if (wsGroupsList) {
+            wsGroupsList.innerHTML = '<p class="empty-hint">No groups yet. Tap the + button below to create or explore permanent groups.</p>';
         }
         dmSearchResults.innerHTML = "";
         dmSearchResults.classList.add("hidden");
@@ -1659,9 +1888,14 @@ function cleanupDmInboxSubscriptions() {
         dmInboxUnsubscribe();
         dmInboxUnsubscribe = null;
     }
+    if (myGroupsUnsubscribe) {
+        myGroupsUnsubscribe();
+        myGroupsUnsubscribe = null;
+    }
     dmInboxPresenceMap.forEach((entry) => entry.unsub());
     dmInboxPresenceMap.clear();
     latestDmThreads = [];
+    myGroupsList = [];
 }
 
 async function onSignedInProfileReady(profile) {
@@ -1682,6 +1916,11 @@ async function onSignedInProfileReady(profile) {
         renderDmInbox();
     });
 
+    myGroupsUnsubscribe = subscribeMyGroups(profile.uid, (groups) => {
+        myGroupsList = groups;
+        renderGroupsSidebar();
+    });
+
     if (pendingInviteRoomCode) {
         const invitedCode = pendingInviteRoomCode;
         pendingInviteRoomCode = null;
@@ -1689,6 +1928,9 @@ async function onSignedInProfileReady(profile) {
         clearInviteParamFromUrl();
         await openRoomChat(invitedCode);
         showSnackbar(`Joined room ${invitedCode}`);
+    } else if (pendingInviteGroupId) {
+        const invitedGroupId = pendingInviteGroupId;
+        await openGroupInviteModal(invitedGroupId);
     }
 }
 
@@ -2162,7 +2404,9 @@ function generateRandomRoomCode() {
 }
 
 createRoom.addEventListener("click", () => {
-    generatedCode.textContent = generateRandomRoomCode();
+    const code = generateRandomRoomCode();
+    roomCreatedByMeCode = code;
+    generatedCode.textContent = code;
     roomContainer.classList.add("visible");
     clearJoinError();
 });
@@ -2254,7 +2498,9 @@ roomCode.addEventListener("keydown", (event) => {
 // Workspace Sidebar Room Controls (Signed-In)
 if (wsCreateRoom) {
     wsCreateRoom.addEventListener("click", () => {
-        wsGeneratedCode.textContent = generateRandomRoomCode();
+        const code = generateRandomRoomCode();
+        roomCreatedByMeCode = code;
+        wsGeneratedCode.textContent = code;
         wsRoomContainer.classList.add("visible");
         if (wsJoinError) wsJoinError.textContent = "";
         if (wsRoomCode) wsRoomCode.classList.remove("has-error");
@@ -2418,7 +2664,9 @@ function renderParticipantsLists() {
     if (railCapacityText) railCapacityText.textContent = `${capacityStr} in room`;
     if (sheetCapacityValue) sheetCapacityValue.textContent = capacityStr;
 
-    const myName = currentUserProfile ? currentUserProfile.username : activeGuestUsername;
+    const myName = getMyRoomIdentityName();
+    const myIsOwner = isRoomOwner(myName);
+    const myCanMod = canModerateRoom(myName);
 
     const populate = (ulEl) => {
         if (!ulEl) return;
@@ -2428,13 +2676,22 @@ function renderParticipantsLists() {
             : (myName ? [{ username: myName, isGuest: !currentUserProfile }] : []);
 
         list.forEach((p) => {
-            const li = document.createElement("li");
-            li.className = "participant-item";
-
             const cleanUsername = String(p.username || "").replace(/^@/, "").trim();
             const isRegistered = Boolean(!p.isGuest && isValidUsernameFormat(cleanUsername));
             const usernameLower = cleanUsername.toLowerCase();
             const cachedProfile = isRegistered ? getCachedPublicProfileSync(cleanUsername) : null;
+            const isMe = Boolean(myName && usernameLower === myName.toLowerCase());
+            const targetIsOwner = isRoomOwner(cleanUsername);
+            const targetIsAdmin = isRoomAdmin(cleanUsername);
+
+            const canToggleAdmin = myIsOwner && !isMe && !targetIsOwner;
+            const canKickOrBan = myCanMod && !isMe && !targetIsOwner && (myIsOwner || !targetIsAdmin);
+
+            const li = document.createElement("li");
+            li.className = (canToggleAdmin || canKickOrBan) ? "participant-item mod-item" : "participant-item";
+
+            const topRow = document.createElement("div");
+            topRow.className = "participant-top-row";
 
             const left = document.createElement("button");
             left.type = "button";
@@ -2488,15 +2745,92 @@ function renderParticipantsLists() {
             left.appendChild(name);
 
             const role = document.createElement("span");
-            role.className = "participant-role";
-            const isMe = myName && cleanUsername.toLowerCase() === myName.toLowerCase();
-            if (isMe && p.isGuest) role.textContent = "You · Guest";
-            else if (isMe) role.textContent = "You";
-            else if (p.isGuest) role.textContent = "Guest";
-            else role.textContent = "Member";
+            if (targetIsOwner) {
+                role.className = "role-tag role-tag-owner";
+                role.textContent = isMe ? "Owner · You" : "Owner";
+            } else if (targetIsAdmin) {
+                role.className = "role-tag role-tag-admin";
+                role.textContent = isMe ? "Admin · You" : "Admin";
+            } else {
+                role.className = "participant-role";
+                if (isMe && p.isGuest) role.textContent = "You · Guest";
+                else if (isMe) role.textContent = "You";
+                else if (p.isGuest) role.textContent = "Guest";
+                else role.textContent = "Member";
+            }
 
-            li.appendChild(left);
-            li.appendChild(role);
+            topRow.appendChild(left);
+            topRow.appendChild(role);
+
+            if (canToggleAdmin || canKickOrBan) {
+                li.appendChild(topRow);
+                const actionsRow = document.createElement("div");
+                actionsRow.className = "mod-actions-row";
+
+                if (canToggleAdmin) {
+                    const adminBtn = document.createElement("button");
+                    adminBtn.type = "button";
+                    adminBtn.className = "mod-chip";
+                    adminBtn.textContent = targetIsAdmin ? "Remove Admin" : "Make Admin";
+                    adminBtn.addEventListener("click", () => {
+                        const makeAdmin = !targetIsAdmin;
+                        if (makeAdmin) roomAdmins.add(usernameLower);
+                        else roomAdmins.delete(usernameLower);
+                        sendRoomControlPacket({
+                            action: "set-admin",
+                            target: cleanUsername,
+                            isAdmin: makeAdmin
+                        });
+                        appendSystemMessage(
+                            makeAdmin
+                                ? `${cleanUsername} is now a room admin`
+                                : `${cleanUsername} is no longer a room admin`
+                        );
+                        renderParticipantsLists();
+                        showSnackbar(makeAdmin ? `Promoted ${cleanUsername} to admin` : `Removed admin from ${cleanUsername}`);
+                    });
+                    actionsRow.appendChild(adminBtn);
+                }
+
+                if (canKickOrBan) {
+                    const kickBtn = document.createElement("button");
+                    kickBtn.type = "button";
+                    kickBtn.className = "mod-chip";
+                    kickBtn.textContent = "Kick";
+                    kickBtn.addEventListener("click", () => {
+                        sendRoomControlPacket({
+                            action: "kick",
+                            target: cleanUsername
+                        });
+                        appendSystemMessage(`${cleanUsername} was kicked from the room`);
+                        showSnackbar(`Kicked ${cleanUsername}`);
+                    });
+                    actionsRow.appendChild(kickBtn);
+
+                    const banBtn = document.createElement("button");
+                    banBtn.type = "button";
+                    banBtn.className = "mod-chip mod-chip-danger";
+                    banBtn.textContent = "Ban";
+                    banBtn.addEventListener("click", () => {
+                        roomBannedUsers.add(usernameLower);
+                        roomAdmins.delete(usernameLower);
+                        sendRoomControlPacket({
+                            action: "ban",
+                            target: cleanUsername
+                        });
+                        appendSystemMessage(`${cleanUsername} was banned from the room`);
+                        renderParticipantsLists();
+                        showSnackbar(`Banned ${cleanUsername}`);
+                    });
+                    actionsRow.appendChild(banBtn);
+                }
+
+                li.appendChild(actionsRow);
+            } else {
+                li.appendChild(left);
+                li.appendChild(role);
+            }
+
             ulEl.appendChild(li);
 
             if (isRegistered) {
@@ -2507,6 +2841,7 @@ function renderParticipantsLists() {
 
     populate(railParticipantsList);
     populate(sheetParticipantsList);
+    renderRoomBannedLists();
 }
 
 function updateRoomConnectionUI(state) {
@@ -2563,16 +2898,27 @@ async function openRoomChat(roomCodeValue, explicitIdentity = null) {
     if (!identity) return;
 
     cleanupActiveDmListeners();
+    cleanupActiveGroupListeners();
+    cancelEditingMessage();
+
     chatMode = "room";
     currentRoom = roomCodeValue;
     roomMaxUsers = MAX_ROOM_USERS;
     roomParticipants = [{ username: identity.username, isGuest: identity.isGuest }];
     roomMessageElements.clear();
+    roomMessagesStore.clear();
     pendingRoomSeenIds.clear();
+    roomAdmins.clear();
+    roomBannedUsers.clear();
+    roomPinnedMessage = null;
+    roomOwnerName = (roomCreatedByMeCode && roomCreatedByMeCode === roomCodeValue)
+        ? identity.username
+        : null;
 
     if (isSignedInWorkspace()) {
         syncWorkspaceRightPaneUI();
         renderDmInbox();
+        renderGroupsSidebar();
         if (wsRoomHeading) wsRoomHeading.textContent = `Room ${roomCodeValue}`;
     } else {
         connectionScreen.classList.add("hidden");
@@ -2605,6 +2951,7 @@ async function openRoomChat(roomCodeValue, explicitIdentity = null) {
     if (activeMsgs) activeMsgs.innerHTML = "";
     messageCount = 0;
     updateMessageCountDisplay();
+    renderActivePinnedBar();
 
     // Load previously archived room messages ONLY for signed-in users (guests hold zero data)
     if (!identity.isGuest && currentUserProfile) {
@@ -2675,8 +3022,12 @@ function connectToRoomSocket(roomCodeValue, identity) {
             if (typeof data.maxUsers === "number") roomMaxUsers = data.maxUsers;
             if (Array.isArray(data.participants)) {
                 roomParticipants = data.participants;
+                if (!roomOwnerName && roomParticipants.length > 0 && roomParticipants[0].username) {
+                    roomOwnerName = roomParticipants[0].username;
+                }
             }
             renderParticipantsLists();
+            renderActivePinnedBar();
             updateRoomConnectionUI("connected");
             return;
         }
@@ -2697,11 +3048,23 @@ function connectToRoomSocket(roomCodeValue, identity) {
         if (data.type === "peer-joined") {
             if (Array.isArray(data.participants)) {
                 roomParticipants = data.participants;
+                if (!roomOwnerName && roomParticipants.length > 0 && roomParticipants[0].username) {
+                    roomOwnerName = roomParticipants[0].username;
+                }
             }
             renderParticipantsLists();
             updateRoomConnectionUI("connected");
             if (data.username) {
+                const joinedLower = String(data.username).toLowerCase();
+                const myName = getMyRoomIdentityName();
+                if (canModerateRoom(myName) && roomBannedUsers.has(joinedLower)) {
+                    sendRoomControlPacket({ action: "ban", target: data.username });
+                    return;
+                }
                 appendSystemMessage(`${data.username} joined the room`);
+                if (isRoomOwner(myName) || isRoomAdmin(myName)) {
+                    broadcastRoomModState();
+                }
             }
             return;
         }
@@ -2738,17 +3101,47 @@ function connectToRoomSocket(roomCodeValue, identity) {
 
         if (data.type === "message" && typeof data.text === "string") {
             const senderName = data.sender || "Participant";
-            const senderLabel = data.isGuest ? `${senderName} · Guest` : (data.sender ? `@${senderName}` : "Participant");
 
-            appendChatBubble({
-                id: data.id || null,
+            // Intercept room moderation & message-action control packets (never rendered or archived)
+            if (data.text.startsWith(ROOM_CTRL_PREFIX)) {
+                try {
+                    const ctrl = JSON.parse(data.text.slice(ROOM_CTRL_PREFIX.length));
+                    handleRoomControlPacket(ctrl, senderName);
+                } catch (err) {
+                    console.warn("Malformed room control packet:", err);
+                }
+                return;
+            }
+
+            const senderLabel = data.isGuest ? `${senderName} · Guest` : (data.sender ? `@${senderName}` : "Participant");
+            const msgId = data.id || generateMessageId();
+            const messageMeta = {
+                mode: "room",
+                id: msgId,
+                text: data.text,
+                senderUsername: senderName,
+                senderId: null,
+                isSelf: false
+            };
+
+            const rendered = appendChatBubble({
+                id: msgId,
                 text: data.text,
                 direction: "received",
                 senderLabel,
                 senderUsername: data.sender || null,
                 isGuestSender: Boolean(data.isGuest),
                 showAvatar: true,
-                timeDate: data.timestamp ? new Date(data.timestamp) : new Date()
+                timeDate: data.timestamp ? new Date(data.timestamp) : new Date(),
+                messageMeta
+            });
+            roomMessagesStore.set(msgId, {
+                id: msgId,
+                text: data.text,
+                senderUsername: senderName,
+                isSelf: false,
+                isEdited: false,
+                ...rendered
             });
 
             // Send seen receipt when visible
@@ -2790,6 +3183,10 @@ function connectToRoomSocket(roomCodeValue, identity) {
 // =========================
 
 function cleanupActiveDmListeners() {
+    if (dmThreadUnsubscribe) {
+        dmThreadUnsubscribe();
+        dmThreadUnsubscribe = null;
+    }
     if (dmMessagesUnsubscribe) {
         dmMessagesUnsubscribe();
         dmMessagesUnsubscribe = null;
@@ -2799,6 +3196,8 @@ function cleanupActiveDmListeners() {
         dmPeerPresenceUnsubscribe = null;
     }
     activeDm = null;
+    activeDmDoc = null;
+    latestDmMessages = [];
     markingSeenIds.clear();
     pendingDmSeen = { dmId: null, ids: new Set(), updateThreadPreview: false };
 }
@@ -2893,6 +3292,95 @@ function updateDmPeerProfileUI({ username, displayName, photoUrl = "", bio = "",
     applySafeSocialLink(sheetDmSocialLink, sheetDmSocialLabel, socialLink);
 }
 
+function toMillis(ts) {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === "function") return ts.toMillis();
+    if (typeof ts.toDate === "function") return ts.toDate().getTime();
+    if (ts instanceof Date) return ts.getTime();
+    return Number(ts) || 0;
+}
+
+function renderActiveDmMessages() {
+    if (chatMode !== "dm" || !activeDm || !currentUserProfile) return;
+    const container = getActiveMessagesContainer();
+    if (container) container.innerHTML = "";
+    messageCount = 0;
+
+    const myUid = currentUserProfile.uid;
+    let clearedCutoff = 0;
+    if (activeDmDoc) {
+        const isA = activeDmDoc.participantA === myUid;
+        clearedCutoff = toMillis(isA ? activeDmDoc.clearedAtA : activeDmDoc.clearedAtB);
+    }
+
+    const visibleMessages = latestDmMessages.filter((msg) => {
+        if (Array.isArray(msg.deletedFor) && msg.deletedFor.includes(myUid)) {
+            return false;
+        }
+        if (clearedCutoff > 0) {
+            const msgMs = toMillis(msg.createdAt);
+            if (msgMs > 0 && msgMs <= clearedCutoff) {
+                return false;
+            }
+        }
+        return true;
+    });
+
+    if (!visibleMessages.length) {
+        appendSystemMessage(`Direct message with @${activeDm.otherUsername}`);
+    }
+
+    const unreadFromPeer = [];
+
+    visibleMessages.forEach((msg) => {
+        const isMine = msg.senderId === myUid;
+        appendChatBubble({
+            id: msg.id,
+            text: msg.text,
+            direction: isMine ? "sent" : "received",
+            senderLabel: null,
+            timeDate: msg.createdAt,
+            tickStatus: isMine ? (msg.status || "delivered") : null,
+            isEdited: Boolean(msg.editedAt),
+            messageMeta: {
+                mode: "dm",
+                id: msg.id,
+                text: msg.text,
+                senderUsername: msg.senderUsername || (isMine ? currentUserProfile.username : activeDm.otherUsername),
+                senderId: msg.senderId,
+                isSelf: isMine
+            }
+        });
+
+        if (!isMine && msg.status === "delivered" && !markingSeenIds.has(msg.id)) {
+            unreadFromPeer.push(msg.id);
+        }
+    });
+
+    updateMessageCountDisplay();
+
+    // Mark incoming delivered messages as seen (double tick) when conversation is open
+    if (unreadFromPeer.length > 0) {
+        const latestMsg = visibleMessages[visibleMessages.length - 1];
+        const shouldUpdateThread = Boolean(
+            latestMsg &&
+            latestMsg.senderId !== myUid &&
+            latestMsg.status === "delivered"
+        );
+        if (document.visibilityState === "visible") {
+            unreadFromPeer.forEach((id) => markingSeenIds.add(id));
+            markDmMessagesAsSeen(activeDm.id, unreadFromPeer, shouldUpdateThread).catch((err) => {
+                unreadFromPeer.forEach((id) => markingSeenIds.delete(id));
+                console.warn("Failed marking DM messages seen:", err);
+            });
+        } else {
+            pendingDmSeen.dmId = activeDm.id;
+            unreadFromPeer.forEach((id) => pendingDmSeen.ids.add(id));
+            if (shouldUpdateThread) pendingDmSeen.updateThreadPreview = true;
+        }
+    }
+}
+
 function openDirectMessageChat({
     dmId,
     otherUid,
@@ -2908,6 +3396,7 @@ function openDirectMessageChat({
     }
 
     closeWsSearchOverlay();
+    cancelEditingMessage();
 
     if (socket) {
         intentionalClose = true;
@@ -2915,6 +3404,7 @@ function openDirectMessageChat({
         socket = null;
     }
     cleanupActiveDmListeners();
+    cleanupActiveGroupListeners();
 
     chatMode = "dm";
     currentRoom = null;
@@ -2935,6 +3425,8 @@ function openDirectMessageChat({
 
     syncWorkspaceRightPaneUI();
     renderDmInbox();
+    renderGroupsSidebar();
+    renderActivePinnedBar();
 
     updateDmPeerProfileUI({
         username: otherUsername,
@@ -2949,6 +3441,13 @@ function openDirectMessageChat({
     messageCount = 0;
     updateMessageCountDisplay();
     updateDmPresenceUI(null);
+
+    // Subscribe to DM thread doc for live pinned message & clear-for-me timestamps
+    dmThreadUnsubscribe = subscribeDmThread(dmId, (threadDoc) => {
+        activeDmDoc = threadDoc;
+        renderActivePinnedBar();
+        renderActiveDmMessages();
+    });
 
     // Subscribe to peer's live online status & public profile fields
     dmPeerPresenceUnsubscribe = subscribeUserPresence(otherUsername.toLowerCase(), (presenceData) => {
@@ -2969,62 +3468,40 @@ function openDirectMessageChat({
 
     // Subscribe to DM messages in real time
     dmMessagesUnsubscribe = subscribeDmMessages(dmId, (msgList) => {
-        const container = getActiveMessagesContainer();
-        if (container) container.innerHTML = "";
-        messageCount = 0;
-
-        if (!msgList.length) {
-            appendSystemMessage(`Direct message with @${otherUsername}`);
-        }
-
-        const unreadFromPeer = [];
-
-        msgList.forEach((msg) => {
-            const isMine = msg.senderId === currentUserProfile.uid;
-            appendChatBubble({
-                id: msg.id,
-                text: msg.text,
-                direction: isMine ? "sent" : "received",
-                senderLabel: null,
-                timeDate: msg.createdAt,
-                tickStatus: isMine ? (msg.status || "delivered") : null
-            });
-
-            if (!isMine && msg.status === "delivered" && !markingSeenIds.has(msg.id)) {
-                unreadFromPeer.push(msg.id);
-            }
-        });
-
-        updateMessageCountDisplay();
-
-        // Mark incoming delivered messages as seen (double tick) when conversation is open
-        if (unreadFromPeer.length > 0) {
-            const latestMsg = msgList[msgList.length - 1];
-            const shouldUpdateThread = Boolean(
-                latestMsg &&
-                latestMsg.senderId !== currentUserProfile.uid &&
-                latestMsg.status === "delivered"
-            );
-            if (document.visibilityState === "visible") {
-                unreadFromPeer.forEach((id) => markingSeenIds.add(id));
-                markDmMessagesAsSeen(dmId, unreadFromPeer, shouldUpdateThread).catch((err) => {
-                    unreadFromPeer.forEach((id) => markingSeenIds.delete(id));
-                    console.warn("Failed marking DM messages seen:", err);
-                });
-            } else {
-                pendingDmSeen.dmId = dmId;
-                unreadFromPeer.forEach((id) => pendingDmSeen.ids.add(id));
-                if (shouldUpdateThread) pendingDmSeen.updateThreadPreview = true;
-            }
-        }
+        latestDmMessages = msgList;
+        renderActiveDmMessages();
     });
 }
 
-// Clickable DM Peer Header & Info Button in Workspace
+// Clickable DM Peer Header, Group Header, Clear DM, Share Group & Info Button in Workspace
 if (wsPeerHeaderBtn) {
     wsPeerHeaderBtn.addEventListener("click", () => {
         if (chatMode === "dm" && activeDm) {
             openUserProfileViewer(activeDm.peerData || activeDm.otherUsername);
+        }
+    });
+}
+
+if (wsGroupHeaderBtn) {
+    wsGroupHeaderBtn.addEventListener("click", () => {
+        if (chatMode === "group" && activeGroup) {
+            openGroupInfoModal();
+        }
+    });
+}
+
+if (wsClearDmBtn) {
+    wsClearDmBtn.addEventListener("click", () => {
+        if (chatMode === "dm" && activeDm) {
+            openClearDmModal();
+        }
+    });
+}
+
+if (wsShareGroupBtn) {
+    wsShareGroupBtn.addEventListener("click", () => {
+        if (chatMode === "group" && activeGroup) {
+            shareGroupInvite(activeGroup);
         }
     });
 }
@@ -3041,6 +3518,8 @@ if (wsChatInfoBtn) {
     wsChatInfoBtn.addEventListener("click", () => {
         if (chatMode === "dm" && activeDm) {
             openUserProfileViewer(activeDm.peerData || activeDm.otherUsername);
+        } else if (chatMode === "group" && activeGroup) {
+            openGroupInfoModal();
         } else if (chatMode === "room") {
             openSheet();
         }
@@ -3049,7 +3528,7 @@ if (wsChatInfoBtn) {
 
 
 // =========================
-// SEND MESSAGE (UNIFIED ROOM + DM)
+// SEND OR EDIT MESSAGE (UNIFIED ROOM + DM + PERMANENT GROUP)
 // =========================
 
 async function send() {
@@ -3057,6 +3536,75 @@ async function send() {
     if (!inputEl) return;
     const text = inputEl.value.trim();
     if (!text) return;
+
+    // Handle Edit Mode first
+    if (editingMessage) {
+        const target = { ...editingMessage };
+        cancelEditingMessage();
+        if (text === target.text) return;
+
+        if (target.mode === "dm" && activeDm) {
+            try {
+                await editDirectMessage(activeDm.id, target.id, text);
+                if (activeDmDoc && activeDmDoc.pinnedMessage && activeDmDoc.pinnedMessage.id === target.id) {
+                    await pinDirectMessage(activeDm.id, {
+                        ...activeDmDoc.pinnedMessage,
+                        text
+                    });
+                }
+                showSnackbar("Message edited");
+            } catch (err) {
+                console.error("Failed editing DM:", err);
+                showSnackbar("Could not edit message");
+            }
+            return;
+        }
+
+        if (target.mode === "group" && activeGroup) {
+            try {
+                await editGroupMessage(activeGroup.id, target.id, text);
+                if (activeGroup.pinnedMessage && activeGroup.pinnedMessage.id === target.id) {
+                    await pinGroupMessage(activeGroup.id, {
+                        ...activeGroup.pinnedMessage,
+                        text
+                    });
+                }
+                showSnackbar("Message edited");
+            } catch (err) {
+                console.error("Failed editing group message:", err);
+                showSnackbar("Could not edit message");
+            }
+            return;
+        }
+
+        if (target.mode === "room") {
+            const entry = roomMessagesStore.get(target.id);
+            if (entry && entry.bubbleEl) {
+                entry.text = text;
+                entry.isEdited = true;
+                entry.bubbleEl.textContent = text;
+                if (!entry.editedEl && entry.metaEl) {
+                    const tag = document.createElement("span");
+                    tag.className = "message-edited-tag";
+                    tag.textContent = "edited";
+                    entry.metaEl.insertBefore(tag, entry.tickEl || null);
+                    entry.editedEl = tag;
+                }
+            }
+            if (roomPinnedMessage && roomPinnedMessage.id === target.id) {
+                roomPinnedMessage = { ...roomPinnedMessage, text };
+                renderActivePinnedBar();
+            }
+            sendRoomControlPacket({
+                action: "edit",
+                id: target.id,
+                text
+            });
+            showSnackbar("Message edited");
+            return;
+        }
+        return;
+    }
 
     if (chatMode === "dm" && activeDm && currentUserProfile) {
         inputEl.value = "";
@@ -3066,6 +3614,18 @@ async function send() {
         } catch (error) {
             console.error("Failed sending DM:", error);
             showSnackbar("Could not send direct message");
+        }
+        return;
+    }
+
+    if (chatMode === "group" && activeGroup && currentUserProfile) {
+        inputEl.value = "";
+        inputEl.focus();
+        try {
+            await sendGroupMessage(activeGroup.id, currentUserProfile, text);
+        } catch (error) {
+            console.error("Failed sending group message:", error);
+            showSnackbar("Could not send group message");
         }
         return;
     }
@@ -3097,9 +3657,25 @@ async function send() {
             isGuestSender: isGuest,
             showAvatar: true,
             timeDate: new Date(),
-            tickStatus: "delivered"
+            tickStatus: "delivered",
+            messageMeta: {
+                mode: "room",
+                id: msgId,
+                text,
+                senderUsername: myUsername,
+                senderId: currentUserProfile ? currentUserProfile.uid : null,
+                isSelf: true
+            }
         });
         roomMessageElements.set(msgId, rendered);
+        roomMessagesStore.set(msgId, {
+            id: msgId,
+            text,
+            senderUsername: myUsername,
+            isSelf: true,
+            isEdited: false,
+            ...rendered
+        });
 
         inputEl.value = "";
         inputEl.focus();
@@ -3139,6 +3715,10 @@ if (wsMessageInput) {
 
 function leaveChat() {
     closeSheet();
+    closeMessageActionMenu();
+    closeClearDmModal();
+    closeGroupInfoModal();
+    cancelEditingMessage();
     intentionalClose = true;
 
     if (socket) {
@@ -3147,18 +3727,26 @@ function leaveChat() {
     }
 
     cleanupActiveDmListeners();
+    cleanupActiveGroupListeners();
 
     const wasRoom = chatMode === "room";
     chatMode = null;
     currentRoom = null;
     roomParticipants = [];
     roomMessageElements.clear();
+    roomMessagesStore.clear();
     pendingRoomSeenIds.clear();
+    roomOwnerName = null;
+    roomAdmins.clear();
+    roomBannedUsers.clear();
+    roomPinnedMessage = null;
+    renderActivePinnedBar();
 
     if (isSignedInWorkspace()) {
         if (wsMessages) wsMessages.innerHTML = "";
         syncWorkspaceRightPaneUI();
         renderDmInbox();
+        renderGroupsSidebar();
         if (wasRoom) refreshSavedRoomsUI();
         return;
     }
@@ -3186,6 +3774,7 @@ function clearLocalRoomView() {
     if (activeMsgs) activeMsgs.innerHTML = "";
     messageCount = 0;
     roomMessageElements.clear();
+    roomMessagesStore.clear();
     updateMessageCountDisplay();
     appendSystemMessage(`Cleared local view for room ${currentRoom}`);
     closeSheet();
@@ -3211,6 +3800,1631 @@ function reconnectRoom() {
 
 if (railReconnectBtn) railReconnectBtn.addEventListener("click", reconnectRoom);
 if (sheetReconnectBtn) sheetReconnectBtn.addEventListener("click", reconnectRoom);
+
+
+// =========================
+// ROOM MODERATION CONTROL PROTOCOL
+// =========================
+
+function getMyRoomIdentityName() {
+    return (currentUserProfile ? currentUserProfile.username : activeGuestUsername) || "";
+}
+
+function isRoomOwner(name) {
+    return Boolean(roomOwnerName && name && roomOwnerName.toLowerCase() === String(name).toLowerCase());
+}
+
+function isRoomAdmin(name) {
+    return Boolean(name && roomAdmins.has(String(name).toLowerCase()));
+}
+
+function canModerateRoom(name) {
+    return isRoomOwner(name) || isRoomAdmin(name);
+}
+
+function sendRoomControlPacket(payload) {
+    if (chatMode !== "room" || !socket || socket.readyState !== WebSocket.OPEN) return;
+    const myName = getMyRoomIdentityName();
+    if (!myName) return;
+    socket.send(JSON.stringify({
+        type: "message",
+        id: generateMessageId(),
+        text: ROOM_CTRL_PREFIX + JSON.stringify(payload),
+        sender: myName,
+        isGuest: !currentUserProfile
+    }));
+}
+
+function broadcastRoomModState() {
+    if (chatMode !== "room" || !roomOwnerName) return;
+    sendRoomControlPacket({
+        action: "sync-state",
+        owner: roomOwnerName,
+        admins: Array.from(roomAdmins),
+        banned: Array.from(roomBannedUsers),
+        pinned: roomPinnedMessage
+    });
+}
+
+function renderRoomBannedLists() {
+    const myCanMod = canModerateRoom(getMyRoomIdentityName());
+    const bannedArr = Array.from(roomBannedUsers);
+    const shouldShow = Boolean(myCanMod && bannedArr.length > 0);
+
+    [
+        { block: railRoomBannedBlock, list: railRoomBannedList },
+        { block: sheetRoomBannedBlock, list: sheetRoomBannedList }
+    ].forEach(({ block, list }) => {
+        if (!block || !list) return;
+        block.classList.toggle("hidden", !shouldShow);
+        list.innerHTML = "";
+        if (!shouldShow) return;
+
+        bannedArr.forEach((bannedLower) => {
+            const li = document.createElement("li");
+            li.className = "participant-item";
+
+            const label = document.createElement("span");
+            label.className = "participant-label-text";
+            label.textContent = bannedLower;
+
+            const unbanBtn = document.createElement("button");
+            unbanBtn.type = "button";
+            unbanBtn.className = "mod-chip";
+            unbanBtn.textContent = "Unban";
+            unbanBtn.addEventListener("click", () => {
+                roomBannedUsers.delete(bannedLower);
+                sendRoomControlPacket({ action: "unban", target: bannedLower });
+                renderRoomBannedLists();
+                showSnackbar(`Unbanned ${bannedLower}`);
+            });
+
+            li.appendChild(label);
+            li.appendChild(unbanBtn);
+            list.appendChild(li);
+        });
+    });
+}
+
+function handleRoomControlPacket(ctrl, senderName) {
+    if (!ctrl || !ctrl.action || chatMode !== "room") return;
+    const myName = getMyRoomIdentityName();
+    const myLower = myName.toLowerCase();
+
+    if (ctrl.action === "edit" && ctrl.id && typeof ctrl.text === "string") {
+        const entry = roomMessagesStore.get(ctrl.id);
+        if (!entry) return;
+        if (String(entry.senderUsername || "").toLowerCase() !== String(senderName || "").toLowerCase()) return;
+        entry.text = ctrl.text;
+        entry.isEdited = true;
+        if (entry.bubbleEl) entry.bubbleEl.textContent = ctrl.text;
+        if (!entry.editedEl && entry.metaEl) {
+            const tag = document.createElement("span");
+            tag.className = "message-edited-tag";
+            tag.textContent = "edited";
+            entry.metaEl.insertBefore(tag, entry.tickEl || null);
+            entry.editedEl = tag;
+        }
+        if (roomPinnedMessage && roomPinnedMessage.id === ctrl.id) {
+            roomPinnedMessage = { ...roomPinnedMessage, text: ctrl.text };
+            renderActivePinnedBar();
+        }
+        return;
+    }
+
+    if (ctrl.action === "delete" && ctrl.id) {
+        const entry = roomMessagesStore.get(ctrl.id);
+        const isSender = entry && String(entry.senderUsername || "").toLowerCase() === String(senderName || "").toLowerCase();
+        if (!isSender && !canModerateRoom(senderName)) return;
+        if (entry && entry.row) {
+            entry.row.remove();
+            messageCount = Math.max(0, messageCount - 1);
+            updateMessageCountDisplay();
+        }
+        roomMessagesStore.delete(ctrl.id);
+        roomMessageElements.delete(ctrl.id);
+        if (roomPinnedMessage && roomPinnedMessage.id === ctrl.id) {
+            roomPinnedMessage = null;
+            renderActivePinnedBar();
+        }
+        return;
+    }
+
+    if (ctrl.action === "pin") {
+        if (!canModerateRoom(senderName)) return;
+        roomPinnedMessage = ctrl.pinned || null;
+        renderActivePinnedBar();
+        if (roomPinnedMessage) {
+            appendSystemMessage(`${senderName} pinned a message`);
+        } else {
+            appendSystemMessage(`${senderName} unpinned the message`);
+        }
+        return;
+    }
+
+    if (ctrl.action === "set-admin" && ctrl.target) {
+        if (!isRoomOwner(senderName)) return;
+        const targetLower = String(ctrl.target).toLowerCase();
+        if (ctrl.isAdmin) {
+            roomAdmins.add(targetLower);
+            appendSystemMessage(`${ctrl.target} was made an admin by ${senderName}`);
+        } else {
+            roomAdmins.delete(targetLower);
+            appendSystemMessage(`${ctrl.target} was removed as admin by ${senderName}`);
+        }
+        renderParticipantsLists();
+        renderActivePinnedBar();
+        return;
+    }
+
+    if (ctrl.action === "kick" && ctrl.target) {
+        if (!canModerateRoom(senderName)) return;
+        const targetLower = String(ctrl.target).toLowerCase();
+        if (targetLower === myLower && !isRoomOwner(myName)) {
+            showSnackbar(`You were kicked from room ${currentRoom}`);
+            leaveChat();
+            return;
+        }
+        appendSystemMessage(`${ctrl.target} was kicked by ${senderName}`);
+        return;
+    }
+
+    if (ctrl.action === "ban" && ctrl.target) {
+        if (!canModerateRoom(senderName)) return;
+        const targetLower = String(ctrl.target).toLowerCase();
+        roomBannedUsers.add(targetLower);
+        roomAdmins.delete(targetLower);
+        if (targetLower === myLower && !isRoomOwner(myName)) {
+            showSnackbar(`You were banned from room ${currentRoom}`);
+            leaveChat();
+            return;
+        }
+        appendSystemMessage(`${ctrl.target} was banned by ${senderName}`);
+        renderParticipantsLists();
+        return;
+    }
+
+    if (ctrl.action === "unban" && ctrl.target) {
+        if (!canModerateRoom(senderName)) return;
+        roomBannedUsers.delete(String(ctrl.target).toLowerCase());
+        renderRoomBannedLists();
+        return;
+    }
+
+    if (ctrl.action === "sync-state") {
+        if (roomOwnerName && !isRoomOwner(senderName) && !isRoomAdmin(senderName)) return;
+        if (ctrl.owner) roomOwnerName = ctrl.owner;
+        if (Array.isArray(ctrl.admins)) {
+            roomAdmins = new Set(ctrl.admins.map((a) => String(a).toLowerCase()));
+        }
+        if (Array.isArray(ctrl.banned)) {
+            roomBannedUsers = new Set(ctrl.banned.map((b) => String(b).toLowerCase()));
+        }
+        if (ctrl.pinned !== undefined) {
+            roomPinnedMessage = ctrl.pinned;
+        }
+        if (roomBannedUsers.has(myLower) && !isRoomOwner(myName)) {
+            showSnackbar(`You are banned from room ${currentRoom}`);
+            leaveChat();
+            return;
+        }
+        renderParticipantsLists();
+        renderActivePinnedBar();
+    }
+}
+
+
+// =========================
+// PINNED MESSAGE BAR, EDIT MODE & MESSAGE ACTIONS
+// =========================
+
+function getActivePinnedMessage() {
+    if (chatMode === "dm") return (activeDmDoc && activeDmDoc.pinnedMessage) || null;
+    if (chatMode === "group") return (activeGroup && activeGroup.pinnedMessage) || null;
+    if (chatMode === "room") return roomPinnedMessage || null;
+    return null;
+}
+
+function canPinInActiveChat() {
+    if (chatMode === "dm") return Boolean(activeDm && currentUserProfile);
+    if (chatMode === "group") return Boolean(activeGroup && currentUserProfile && canModerateGroup(activeGroup, currentUserProfile.uid));
+    if (chatMode === "room") return canModerateRoom(getMyRoomIdentityName());
+    return false;
+}
+
+function renderActivePinnedBar() {
+    const pinned = getActivePinnedMessage();
+    const canUnpin = canPinInActiveChat();
+    const inWorkspace = isSignedInWorkspace();
+
+    const applyBar = (barEl, textEl, unpinEl, show) => {
+        if (!barEl) return;
+        barEl.classList.toggle("hidden", !show);
+        if (!show || !pinned) return;
+        const prefix = pinned.senderUsername ? `@${pinned.senderUsername}: ` : "";
+        if (textEl) textEl.textContent = `${prefix}${pinned.text || ""}`;
+        if (unpinEl) unpinEl.classList.toggle("hidden", !canUnpin);
+    };
+
+    applyBar(wsPinnedBar, wsPinnedText, wsUnpinBtn, Boolean(pinned && inWorkspace && chatMode));
+    applyBar(guestPinnedBar, guestPinnedText, guestUnpinBtn, Boolean(pinned && !inWorkspace && chatMode === "room"));
+}
+
+function jumpToPinnedMessage() {
+    const pinned = getActivePinnedMessage();
+    if (!pinned || !pinned.id) return;
+    const container = getActiveMessagesContainer();
+    if (!container) return;
+    const targetRow = container.querySelector(`[data-message-id="${CSS.escape(pinned.id)}"]`);
+    if (!targetRow) {
+        showSnackbar("Pinned message is not in the current view");
+        return;
+    }
+    targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+    targetRow.classList.remove("message-highlight");
+    void targetRow.offsetWidth;
+    targetRow.classList.add("message-highlight");
+    setTimeout(() => targetRow.classList.remove("message-highlight"), 1500);
+}
+
+async function unpinActiveMessage() {
+    if (!canPinInActiveChat()) {
+        showSnackbar("Only owners and admins can unpin messages");
+        return;
+    }
+    try {
+        if (chatMode === "dm" && activeDm) {
+            await pinDirectMessage(activeDm.id, null);
+        } else if (chatMode === "group" && activeGroup) {
+            await pinGroupMessage(activeGroup.id, null);
+        } else if (chatMode === "room") {
+            roomPinnedMessage = null;
+            renderActivePinnedBar();
+            sendRoomControlPacket({ action: "pin", pinned: null });
+        }
+        showSnackbar("Message unpinned");
+    } catch (err) {
+        console.error("Unpin failed:", err);
+        showSnackbar("Could not unpin message");
+    }
+}
+
+if (wsPinnedJumpBtn) wsPinnedJumpBtn.addEventListener("click", jumpToPinnedMessage);
+if (guestPinnedJumpBtn) guestPinnedJumpBtn.addEventListener("click", jumpToPinnedMessage);
+if (wsUnpinBtn) wsUnpinBtn.addEventListener("click", unpinActiveMessage);
+if (guestUnpinBtn) guestUnpinBtn.addEventListener("click", unpinActiveMessage);
+
+function startEditingMessage(meta) {
+    if (!meta || !meta.id) return;
+    editingMessage = { mode: meta.mode, id: meta.id, text: meta.text || "" };
+    const inputEl = getActiveComposerInput();
+    if (isSignedInWorkspace()) {
+        if (wsEditPreview) wsEditPreview.textContent = meta.text || "";
+        if (wsEditBanner) wsEditBanner.classList.remove("hidden");
+    } else {
+        if (guestEditPreview) guestEditPreview.textContent = meta.text || "";
+        if (guestEditBanner) guestEditBanner.classList.remove("hidden");
+    }
+    if (inputEl) {
+        inputEl.value = meta.text || "";
+        inputEl.focus();
+        inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+    }
+}
+
+function cancelEditingMessage() {
+    editingMessage = null;
+    if (wsEditBanner) wsEditBanner.classList.add("hidden");
+    if (guestEditBanner) guestEditBanner.classList.add("hidden");
+    if (wsEditPreview) wsEditPreview.textContent = "";
+    if (guestEditPreview) guestEditPreview.textContent = "";
+    const inputEl = getActiveComposerInput();
+    if (inputEl && document.activeElement === inputEl) {
+        inputEl.value = "";
+    } else if (inputEl) {
+        inputEl.value = "";
+    }
+}
+
+if (wsCancelEditBtn) wsCancelEditBtn.addEventListener("click", cancelEditingMessage);
+if (guestCancelEditBtn) guestCancelEditBtn.addEventListener("click", cancelEditingMessage);
+
+function openMessageActionMenu(meta) {
+    if (!messageActionOverlay || !meta || !meta.id) return;
+    selectedActionMessage = meta;
+
+    if (msgActionPreview) {
+        msgActionPreview.textContent = meta.text || "";
+    }
+
+    const canEdit = Boolean(meta.isSelf);
+    const canPin = canPinInActiveChat();
+    const pinned = getActivePinnedMessage();
+    const isPinned = Boolean(pinned && pinned.id === meta.id);
+
+    let canDeleteAll = Boolean(meta.isSelf);
+    if (!canDeleteAll && meta.mode === "group" && activeGroup && currentUserProfile) {
+        canDeleteAll = canModerateGroup(activeGroup, currentUserProfile.uid);
+    } else if (!canDeleteAll && meta.mode === "room") {
+        canDeleteAll = canModerateRoom(getMyRoomIdentityName());
+    }
+
+    if (msgActionEditBtn) msgActionEditBtn.classList.toggle("hidden", !canEdit);
+    if (msgActionPinBtn) msgActionPinBtn.classList.toggle("hidden", !canPin);
+    if (msgActionPinLabel) msgActionPinLabel.textContent = isPinned ? "Unpin message" : "Pin message";
+    if (msgActionDeleteAllBtn) msgActionDeleteAllBtn.classList.toggle("hidden", !canDeleteAll);
+
+    messageActionOverlay.classList.add("open");
+    messageActionOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeMessageActionMenu() {
+    if (!messageActionOverlay) return;
+    messageActionOverlay.classList.remove("open");
+    messageActionOverlay.setAttribute("aria-hidden", "true");
+    selectedActionMessage = null;
+}
+
+if (closeMessageAction) closeMessageAction.addEventListener("click", closeMessageActionMenu);
+if (messageActionOverlay) {
+    messageActionOverlay.addEventListener("click", (event) => {
+        if (event.target === messageActionOverlay) closeMessageActionMenu();
+    });
+}
+
+if (msgActionEditBtn) {
+    msgActionEditBtn.addEventListener("click", () => {
+        const meta = selectedActionMessage;
+        closeMessageActionMenu();
+        if (meta && meta.isSelf) {
+            startEditingMessage(meta);
+        }
+    });
+}
+
+if (msgActionPinBtn) {
+    msgActionPinBtn.addEventListener("click", async () => {
+        const meta = selectedActionMessage;
+        closeMessageActionMenu();
+        if (!meta || !canPinInActiveChat()) return;
+
+        const pinned = getActivePinnedMessage();
+        const isAlreadyPinned = Boolean(pinned && pinned.id === meta.id);
+        const myActorName = currentUserProfile ? currentUserProfile.username : getMyRoomIdentityName();
+        const nextPinned = isAlreadyPinned
+            ? null
+            : {
+                id: meta.id,
+                text: String(meta.text || "").slice(0, 300),
+                senderUsername: meta.senderUsername || "User",
+                pinnedBy: currentUserProfile ? currentUserProfile.uid : myActorName
+            };
+
+        try {
+            if (meta.mode === "dm" && activeDm) {
+                await pinDirectMessage(activeDm.id, nextPinned);
+            } else if (meta.mode === "group" && activeGroup) {
+                await pinGroupMessage(activeGroup.id, nextPinned);
+            } else if (meta.mode === "room") {
+                roomPinnedMessage = nextPinned;
+                renderActivePinnedBar();
+                sendRoomControlPacket({ action: "pin", pinned: nextPinned });
+            }
+            showSnackbar(nextPinned ? "Message pinned" : "Message unpinned");
+        } catch (err) {
+            console.error("Pin toggle failed:", err);
+            showSnackbar("Could not update pinned message");
+        }
+    });
+}
+
+if (msgActionDeleteMeBtn) {
+    msgActionDeleteMeBtn.addEventListener("click", async () => {
+        const meta = selectedActionMessage;
+        closeMessageActionMenu();
+        if (!meta) return;
+
+        try {
+            if (meta.mode === "dm" && activeDm && currentUserProfile) {
+                await deleteDirectMessageForMe(activeDm.id, meta.id, currentUserProfile.uid);
+            } else if (meta.mode === "group" && activeGroup && currentUserProfile) {
+                await deleteGroupMessageForMe(activeGroup.id, meta.id, currentUserProfile.uid);
+            } else if (meta.mode === "room") {
+                const entry = roomMessagesStore.get(meta.id);
+                if (entry && entry.row) {
+                    entry.row.remove();
+                    messageCount = Math.max(0, messageCount - 1);
+                    updateMessageCountDisplay();
+                }
+                roomMessagesStore.delete(meta.id);
+                roomMessageElements.delete(meta.id);
+            }
+            showSnackbar("Deleted for you");
+        } catch (err) {
+            console.error("Delete for me failed:", err);
+            showSnackbar("Could not delete message");
+        }
+    });
+}
+
+if (msgActionDeleteAllBtn) {
+    msgActionDeleteAllBtn.addEventListener("click", async () => {
+        const meta = selectedActionMessage;
+        closeMessageActionMenu();
+        if (!meta) return;
+
+        const pinned = getActivePinnedMessage();
+        const pinnedId = pinned ? pinned.id : null;
+
+        try {
+            if (meta.mode === "dm" && activeDm) {
+                await deleteDirectMessageForEveryone(activeDm.id, meta.id, pinnedId);
+            } else if (meta.mode === "group" && activeGroup) {
+                await deleteGroupMessageForEveryone(activeGroup.id, meta.id, pinnedId);
+            } else if (meta.mode === "room") {
+                const entry = roomMessagesStore.get(meta.id);
+                if (entry && entry.row) {
+                    entry.row.remove();
+                    messageCount = Math.max(0, messageCount - 1);
+                    updateMessageCountDisplay();
+                }
+                roomMessagesStore.delete(meta.id);
+                roomMessageElements.delete(meta.id);
+                if (roomPinnedMessage && roomPinnedMessage.id === meta.id) {
+                    roomPinnedMessage = null;
+                    renderActivePinnedBar();
+                }
+                sendRoomControlPacket({ action: "delete", id: meta.id });
+            }
+            showSnackbar("Deleted for everyone");
+        } catch (err) {
+            console.error("Delete for everyone failed:", err);
+            showSnackbar("Could not delete message for everyone");
+        }
+    });
+}
+
+
+// =========================
+// ONE-CLICK DELETE ALL DM MESSAGES
+// =========================
+
+function openClearDmModal() {
+    if (!clearDmOverlay || !activeDm) return;
+    if (clearDmSubtitle) {
+        clearDmSubtitle.textContent = `Clear your conversation with @${activeDm.otherUsername} only for yourself, or permanently delete all messages for both people.`;
+    }
+    clearDmOverlay.classList.add("open");
+    clearDmOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeClearDmModal() {
+    if (!clearDmOverlay) return;
+    clearDmOverlay.classList.remove("open");
+    clearDmOverlay.setAttribute("aria-hidden", "true");
+}
+
+if (closeClearDm) closeClearDm.addEventListener("click", closeClearDmModal);
+if (clearDmCancelBtn) clearDmCancelBtn.addEventListener("click", closeClearDmModal);
+if (clearDmOverlay) {
+    clearDmOverlay.addEventListener("click", (event) => {
+        if (event.target === clearDmOverlay) closeClearDmModal();
+    });
+}
+
+if (clearDmForMeBtn) {
+    clearDmForMeBtn.addEventListener("click", async () => {
+        if (!activeDm || !currentUserProfile) return;
+        clearDmForMeBtn.disabled = true;
+        try {
+            const isA = activeDmDoc
+                ? activeDmDoc.participantA === currentUserProfile.uid
+                : activeDm.id.startsWith(`${currentUserProfile.uid}_`);
+            await clearAllDmMessagesForMe(activeDm.id, isA);
+            closeClearDmModal();
+            showSnackbar("All messages cleared for you");
+        } catch (err) {
+            console.error("Clear DM for me failed:", err);
+            showSnackbar("Could not clear messages");
+        } finally {
+            clearDmForMeBtn.disabled = false;
+        }
+    });
+}
+
+if (clearDmForEveryoneBtn) {
+    clearDmForEveryoneBtn.addEventListener("click", async () => {
+        if (!activeDm || !currentUserProfile) return;
+        clearDmForEveryoneBtn.disabled = true;
+        try {
+            await deleteAllDmMessagesForEveryone(activeDm.id);
+            closeClearDmModal();
+            showSnackbar("All DM messages deleted for everyone");
+        } catch (err) {
+            console.error("Delete all DM messages failed:", err);
+            showSnackbar("Could not delete all messages");
+        } finally {
+            clearDmForEveryoneBtn.disabled = false;
+        }
+    });
+}
+
+
+// =========================
+// PERMANENT GROUPS (SIDEBAR, + FAB, CHAT, MODERATION & INVITE LINKS)
+// =========================
+
+function isGroupOwner(group, uid) {
+    return Boolean(group && uid && group.ownerId === uid);
+}
+
+function isGroupAdmin(group, uid) {
+    return Boolean(group && uid && Array.isArray(group.adminIds) && group.adminIds.includes(uid));
+}
+
+function canModerateGroup(group, uid) {
+    return isGroupOwner(group, uid) || isGroupAdmin(group, uid);
+}
+
+function buildGroupShareUrl(groupId) {
+    const url = new URL(window.location.pathname || "/", window.location.origin);
+    url.searchParams.set("group", String(groupId || "").trim());
+    return url.toString();
+}
+
+async function shareGroupInvite(group) {
+    if (!group || !group.id) return;
+    const shareUrl = buildGroupShareUrl(group.id);
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+            await navigator.share({
+                title: `Join ${group.name} on ChatSphere`,
+                text: `Join my permanent ChatSphere group "${group.name}"`,
+                url: shareUrl
+            });
+            return;
+        } catch (err) {
+            if (err && err.name === "AbortError") return;
+        }
+    }
+    await copyTextToClipboard(shareUrl, null, "Group invite link copied");
+}
+
+function cleanupActiveGroupListeners() {
+    if (groupDocUnsubscribe) {
+        groupDocUnsubscribe();
+        groupDocUnsubscribe = null;
+    }
+    if (groupMessagesUnsubscribe) {
+        groupMessagesUnsubscribe();
+        groupMessagesUnsubscribe = null;
+    }
+    if (groupRequestsUnsubscribe) {
+        groupRequestsUnsubscribe();
+        groupRequestsUnsubscribe = null;
+    }
+    activeGroup = null;
+    activeGroupRequests = [];
+    latestGroupMessages = [];
+    if (wsGroupReqBadge) wsGroupReqBadge.classList.add("hidden");
+}
+
+function renderGroupsSidebar() {
+    if (!wsGroupsList || !currentUserProfile) return;
+    if (!myGroupsList.length) {
+        wsGroupsList.innerHTML = '<p class="empty-hint">No groups yet. Tap the + button below to create or explore permanent groups.</p>';
+        return;
+    }
+
+    wsGroupsList.innerHTML = "";
+    myGroupsList.forEach((group) => {
+        const isActive = chatMode === "group" && activeGroup && activeGroup.id === group.id;
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = isActive ? "dm-thread-row active" : "dm-thread-row";
+
+        const avatarEl = document.createElement("span");
+        avatarEl.className = "avatar avatar-md";
+        avatarEl.setAttribute("aria-hidden", "true");
+        renderAvatar(avatarEl, { photoUrl: "", name: group.name || "Group" });
+
+        const info = document.createElement("div");
+        info.className = "dm-thread-info";
+
+        const top = document.createElement("div");
+        top.className = "dm-thread-top";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "dm-thread-name";
+        nameEl.textContent = group.name || "Permanent Group";
+
+        const badge = document.createElement("span");
+        badge.className = "group-vis-badge";
+        badge.textContent = group.visibility === "private" ? "Private" : "Public";
+
+        top.appendChild(nameEl);
+        top.appendChild(badge);
+
+        const preview = document.createElement("p");
+        preview.className = "dm-thread-preview";
+        if (group.lastMessageText) {
+            preview.textContent = group.lastMessageSenderName
+                ? `@${group.lastMessageSenderName}: ${group.lastMessageText}`
+                : group.lastMessageText;
+        } else {
+            const memberCount = Array.isArray(group.memberIds) ? group.memberIds.length : 1;
+            preview.textContent = `${memberCount} ${memberCount === 1 ? "member" : "members"} · Permanent group`;
+        }
+
+        info.appendChild(top);
+        info.appendChild(preview);
+
+        row.appendChild(avatarEl);
+        row.appendChild(info);
+        row.addEventListener("click", () => openGroupChat(group));
+        wsGroupsList.appendChild(row);
+    });
+}
+
+function updateActiveGroupHeaderUI() {
+    if (!activeGroup) return;
+    renderAvatar(wsGroupAvatar, { photoUrl: "", name: activeGroup.name || "Group" });
+    if (wsGroupHeading) wsGroupHeading.textContent = activeGroup.name || "Permanent Group";
+
+    const membersCount = Array.isArray(activeGroup.memberIds) ? activeGroup.memberIds.length : 1;
+    const visLabel = activeGroup.visibility === "private" ? "Private" : "Public";
+    const approvalSuffix = activeGroup.requireApproval ? " · Approval on" : "";
+    if (wsGroupSubtitle) {
+        wsGroupSubtitle.textContent = `${membersCount} ${membersCount === 1 ? "member" : "members"} · ${visLabel}${approvalSuffix}`;
+    }
+
+    if (wsGroupReqBadge) {
+        const showBadge = Boolean(
+            currentUserProfile &&
+            canModerateGroup(activeGroup, currentUserProfile.uid) &&
+            activeGroupRequests.length > 0
+        );
+        wsGroupReqBadge.classList.toggle("hidden", !showBadge);
+        wsGroupReqBadge.textContent = String(activeGroupRequests.length);
+    }
+}
+
+function renderActiveGroupMessages() {
+    if (chatMode !== "group" || !activeGroup || !currentUserProfile) return;
+    const container = getActiveMessagesContainer();
+    if (container) container.innerHTML = "";
+    messageCount = 0;
+
+    const myUid = currentUserProfile.uid;
+    const visible = latestGroupMessages.filter(
+        (m) => !(Array.isArray(m.deletedFor) && m.deletedFor.includes(myUid))
+    );
+
+    if (!visible.length) {
+        appendSystemMessage(`Welcome to ${activeGroup.name}. Permanent group history is saved automatically.`);
+    }
+
+    visible.forEach((msg) => {
+        const isMine = msg.senderId === myUid;
+        appendChatBubble({
+            id: msg.id,
+            text: msg.text,
+            direction: isMine ? "sent" : "received",
+            senderLabel: isMine ? null : `@${msg.senderUsername || "member"}`,
+            senderUsername: msg.senderUsername || (isMine ? currentUserProfile.username : null),
+            isGuestSender: false,
+            showAvatar: true,
+            timeDate: msg.createdAt,
+            tickStatus: isMine ? "delivered" : null,
+            isEdited: Boolean(msg.editedAt),
+            messageMeta: {
+                mode: "group",
+                id: msg.id,
+                text: msg.text,
+                senderUsername: msg.senderUsername || "member",
+                senderId: msg.senderId,
+                isSelf: isMine
+            }
+        });
+    });
+
+    updateMessageCountDisplay();
+}
+
+function syncGroupRequestsSubscription() {
+    if (!activeGroup || !currentUserProfile) return;
+    const shouldWatch = canModerateGroup(activeGroup, currentUserProfile.uid);
+    if (shouldWatch && !groupRequestsUnsubscribe) {
+        groupRequestsUnsubscribe = subscribeGroupJoinRequests(activeGroup.id, (reqs) => {
+            activeGroupRequests = reqs;
+            updateActiveGroupHeaderUI();
+            if (groupInfoOverlay && groupInfoOverlay.classList.contains("open")) {
+                renderGroupInfoSheetContent();
+            }
+        });
+    } else if (!shouldWatch && groupRequestsUnsubscribe) {
+        groupRequestsUnsubscribe();
+        groupRequestsUnsubscribe = null;
+        activeGroupRequests = [];
+        updateActiveGroupHeaderUI();
+    }
+}
+
+function openGroupChat(group) {
+    if (!currentUserProfile || !group || !group.id) {
+        openAuthModal("main");
+        return;
+    }
+
+    closeWsSearchOverlay();
+    cancelEditingMessage();
+
+    if (socket) {
+        intentionalClose = true;
+        socket.close();
+        socket = null;
+    }
+    cleanupActiveDmListeners();
+    cleanupActiveGroupListeners();
+
+    chatMode = "group";
+    currentRoom = null;
+    activeGroup = { ...group };
+
+    syncWorkspaceRightPaneUI();
+    renderDmInbox();
+    renderGroupsSidebar();
+    updateActiveGroupHeaderUI();
+    renderActivePinnedBar();
+
+    const activeMsgs = getActiveMessagesContainer();
+    if (activeMsgs) activeMsgs.innerHTML = "";
+    messageCount = 0;
+    updateMessageCountDisplay();
+
+    const groupId = group.id;
+
+    groupDocUnsubscribe = subscribeGroupDoc(groupId, (updatedGroup) => {
+        if (!updatedGroup) {
+            showSnackbar("This permanent group was deleted");
+            leaveChat();
+            return;
+        }
+        const myUid = currentUserProfile ? currentUserProfile.uid : "";
+        const isBanned = Array.isArray(updatedGroup.bannedIds) && updatedGroup.bannedIds.includes(myUid);
+        const isMember = Array.isArray(updatedGroup.memberIds) && updatedGroup.memberIds.includes(myUid);
+
+        if (isBanned) {
+            showSnackbar(`You were banned from ${updatedGroup.name}`);
+            leaveChat();
+            return;
+        }
+        if (!isMember) {
+            showSnackbar(`You are no longer in ${updatedGroup.name}`);
+            leaveChat();
+            return;
+        }
+
+        activeGroup = updatedGroup;
+        updateActiveGroupHeaderUI();
+        renderActivePinnedBar();
+        syncGroupRequestsSubscription();
+        if (groupInfoOverlay && groupInfoOverlay.classList.contains("open")) {
+            renderGroupInfoSheetContent();
+        }
+    });
+
+    syncGroupRequestsSubscription();
+
+    groupMessagesUnsubscribe = subscribeGroupMessages(groupId, (msgs) => {
+        latestGroupMessages = msgs;
+        renderActiveGroupMessages();
+    });
+}
+
+// Create / Explore Permanent Group Modal (+ FAB)
+function setCreateGroupTab(tab) {
+    const isCreate = tab === "create";
+    if (groupTabCreate) {
+        groupTabCreate.classList.toggle("active", isCreate);
+        groupTabCreate.setAttribute("aria-selected", String(isCreate));
+    }
+    if (groupTabExplore) {
+        groupTabExplore.classList.toggle("active", !isCreate);
+        groupTabExplore.setAttribute("aria-selected", String(!isCreate));
+    }
+    if (groupCreatePanel) groupCreatePanel.classList.toggle("hidden", !isCreate);
+    if (groupExplorePanel) groupExplorePanel.classList.toggle("hidden", isCreate);
+
+    if (!isCreate) {
+        loadExplorePublicGroups();
+    }
+}
+
+function updateDraftGroupVisibilityUI(vis) {
+    draftGroupVisibility = vis === "private" ? "private" : "public";
+    const isPublic = draftGroupVisibility === "public";
+    if (groupVisPublic) {
+        groupVisPublic.classList.toggle("active", isPublic);
+        groupVisPublic.setAttribute("aria-pressed", String(isPublic));
+    }
+    if (groupVisPrivate) {
+        groupVisPrivate.classList.toggle("active", !isPublic);
+        groupVisPrivate.setAttribute("aria-pressed", String(!isPublic));
+    }
+    if (groupVisHint) {
+        groupVisHint.textContent = isPublic
+            ? "Public groups appear in Explore Public and can also be joined via invite link."
+            : "Private groups are hidden from public listings and can only be joined with the invite link.";
+    }
+}
+
+function updateDraftGroupApprovalUI(required) {
+    draftGroupRequireApproval = Boolean(required);
+    if (groupApprovalToggle) {
+        groupApprovalToggle.setAttribute("aria-checked", String(draftGroupRequireApproval));
+        groupApprovalToggle.classList.toggle("checked", draftGroupRequireApproval);
+    }
+}
+
+function openCreateGroupModal(initialTab = "create") {
+    if (!createGroupOverlay) return;
+    if (!currentUserProfile) {
+        openAuthModal("main");
+        return;
+    }
+    if (groupNameInput) groupNameInput.value = "";
+    if (groupDescInput) groupDescInput.value = "";
+    if (createGroupError) createGroupError.textContent = "";
+    updateDraftGroupVisibilityUI("public");
+    updateDraftGroupApprovalUI(false);
+    setCreateGroupTab(initialTab);
+    createGroupOverlay.classList.add("open");
+    createGroupOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeCreateGroupModal() {
+    if (!createGroupOverlay) return;
+    createGroupOverlay.classList.remove("open");
+    createGroupOverlay.setAttribute("aria-hidden", "true");
+}
+
+if (wsCreateGroupFab) wsCreateGroupFab.addEventListener("click", () => openCreateGroupModal("create"));
+if (closeCreateGroup) closeCreateGroup.addEventListener("click", closeCreateGroupModal);
+if (createGroupOverlay) {
+    createGroupOverlay.addEventListener("click", (event) => {
+        if (event.target === createGroupOverlay) closeCreateGroupModal();
+    });
+}
+if (groupTabCreate) groupTabCreate.addEventListener("click", () => setCreateGroupTab("create"));
+if (groupTabExplore) groupTabExplore.addEventListener("click", () => setCreateGroupTab("explore"));
+if (groupVisPublic) groupVisPublic.addEventListener("click", () => updateDraftGroupVisibilityUI("public"));
+if (groupVisPrivate) groupVisPrivate.addEventListener("click", () => updateDraftGroupVisibilityUI("private"));
+if (groupApprovalToggle) {
+    groupApprovalToggle.addEventListener("click", () => updateDraftGroupApprovalUI(!draftGroupRequireApproval));
+}
+
+if (createGroupForm) {
+    createGroupForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!currentUserProfile) return;
+        const name = String(groupNameInput ? groupNameInput.value : "").trim();
+        const description = String(groupDescInput ? groupDescInput.value : "").trim();
+
+        if (name.length < 2) {
+            if (createGroupError) createGroupError.textContent = "Group name must be at least 2 characters.";
+            if (groupNameInput) groupNameInput.focus();
+            return;
+        }
+        if (createGroupError) createGroupError.textContent = "";
+        if (createGroupSubmit) createGroupSubmit.disabled = true;
+
+        try {
+            const created = await createPermanentGroup({
+                myProfile: currentUserProfile,
+                name,
+                description,
+                visibility: draftGroupVisibility,
+                requireApproval: draftGroupRequireApproval
+            });
+            closeCreateGroupModal();
+            openGroupChat(created);
+            showSnackbar(`Created "${created.name}"`);
+        } catch (err) {
+            console.error("Create group failed:", err);
+            if (createGroupError) createGroupError.textContent = err.message || "Could not create group.";
+        } finally {
+            if (createGroupSubmit) createGroupSubmit.disabled = false;
+        }
+    });
+}
+
+async function loadExplorePublicGroups() {
+    if (!publicGroupsList || !currentUserProfile) return;
+    publicGroupsList.innerHTML = '<p class="empty-hint">Loading public groups...</p>';
+    try {
+        const groups = await listPublicGroups();
+        if (!groups.length) {
+            publicGroupsList.innerHTML = '<p class="empty-hint">No public groups yet. Create the first one in the Create Group tab.</p>';
+            return;
+        }
+        publicGroupsList.innerHTML = "";
+        const myUid = currentUserProfile.uid;
+
+        groups.forEach((group) => {
+            const isMember = Array.isArray(group.memberIds) && group.memberIds.includes(myUid);
+            const isBanned = Array.isArray(group.bannedIds) && group.bannedIds.includes(myUid);
+            const memberCount = Array.isArray(group.memberIds) ? group.memberIds.length : 1;
+
+            const row = document.createElement("div");
+            row.className = "dm-result-row";
+
+            const left = document.createElement("div");
+            left.className = "dm-result-identity";
+
+            const av = document.createElement("span");
+            av.className = "avatar avatar-sm";
+            av.setAttribute("aria-hidden", "true");
+            renderAvatar(av, { photoUrl: "", name: group.name });
+
+            const copy = document.createElement("div");
+            copy.className = "dm-result-copy";
+
+            const title = document.createElement("span");
+            title.className = "dm-result-name";
+            title.textContent = group.name;
+
+            const sub = document.createElement("span");
+            sub.className = "dm-result-handle";
+            sub.textContent = `${memberCount} ${memberCount === 1 ? "member" : "members"}${group.requireApproval ? " · Approval required" : ""}`;
+
+            copy.appendChild(title);
+            copy.appendChild(sub);
+            left.appendChild(av);
+            left.appendChild(copy);
+
+            const actionBtn = document.createElement("button");
+            actionBtn.type = "button";
+            actionBtn.className = isMember ? "m3-btn m3-btn-tonal-sm" : "m3-btn m3-btn-primary ws-btn-compact";
+
+            if (isBanned) {
+                actionBtn.textContent = "Banned";
+                actionBtn.disabled = true;
+            } else if (isMember) {
+                actionBtn.textContent = "Open";
+                actionBtn.addEventListener("click", () => {
+                    closeCreateGroupModal();
+                    openGroupChat(group);
+                });
+            } else if (group.requireApproval) {
+                actionBtn.textContent = "Request";
+                actionBtn.addEventListener("click", async () => {
+                    actionBtn.disabled = true;
+                    try {
+                        await requestToJoinGroup(group.id, currentUserProfile);
+                        actionBtn.textContent = "Requested";
+                        showSnackbar(`Join request sent to ${group.name}`);
+                    } catch (err) {
+                        console.error("Join request failed:", err);
+                        actionBtn.disabled = false;
+                        showSnackbar("Could not send join request");
+                    }
+                });
+            } else {
+                actionBtn.textContent = "Join";
+                actionBtn.addEventListener("click", async () => {
+                    actionBtn.disabled = true;
+                    try {
+                        await joinGroupDirectly(group.id, currentUserProfile);
+                        const fresh = await getGroupById(group.id);
+                        closeCreateGroupModal();
+                        openGroupChat(fresh || group);
+                        showSnackbar(`Joined ${group.name}`);
+                    } catch (err) {
+                        console.error("Direct join failed:", err);
+                        actionBtn.disabled = false;
+                        showSnackbar("Could not join group");
+                    }
+                });
+            }
+
+            row.appendChild(left);
+            row.appendChild(actionBtn);
+            publicGroupsList.appendChild(row);
+        });
+    } catch (err) {
+        console.error("Failed loading public groups:", err);
+        publicGroupsList.innerHTML = '<p class="empty-hint">Could not load public groups right now.</p>';
+    }
+}
+
+if (refreshPublicGroupsBtn) {
+    refreshPublicGroupsBtn.addEventListener("click", loadExplorePublicGroups);
+}
+
+// Group Details & Moderation Sheet
+function openGroupInfoModal() {
+    if (!groupInfoOverlay || !activeGroup || !currentUserProfile) return;
+    pendingDeleteGroupConfirm = false;
+    if (groupDeleteBtn) {
+        const span = groupDeleteBtn.querySelector("span");
+        if (span) span.textContent = "Delete permanent group";
+    }
+    renderGroupInfoSheetContent();
+    groupInfoOverlay.classList.add("open");
+    groupInfoOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeGroupInfoModal() {
+    if (!groupInfoOverlay) return;
+    groupInfoOverlay.classList.remove("open");
+    groupInfoOverlay.setAttribute("aria-hidden", "true");
+    pendingDeleteGroupConfirm = false;
+}
+
+if (closeGroupInfo) closeGroupInfo.addEventListener("click", closeGroupInfoModal);
+if (groupInfoOverlay) {
+    groupInfoOverlay.addEventListener("click", (event) => {
+        if (event.target === groupInfoOverlay) closeGroupInfoModal();
+    });
+}
+if (groupInfoShareLinkBtn) {
+    groupInfoShareLinkBtn.addEventListener("click", () => {
+        if (activeGroup) shareGroupInvite(activeGroup);
+    });
+}
+
+function renderGroupInfoSheetContent() {
+    if (!activeGroup || !currentUserProfile) return;
+    const g = activeGroup;
+    const myUid = currentUserProfile.uid;
+    const myIsOwner = isGroupOwner(g, myUid);
+    const myCanMod = canModerateGroup(g, myUid);
+
+    renderAvatar(groupInfoAvatar, { photoUrl: "", name: g.name || "Group" });
+    if (groupInfoName) groupInfoName.textContent = g.name || "Permanent Group";
+    if (groupInfoVisibilityBadge) {
+        groupInfoVisibilityBadge.textContent = g.visibility === "private" ? "Private · Link only" : "Public";
+    }
+    if (groupInfoCode) groupInfoCode.textContent = g.id;
+
+    if (groupInfoDesc) {
+        const desc = String(g.description || "").trim();
+        groupInfoDesc.textContent = desc;
+        groupInfoDesc.classList.toggle("hidden", !desc);
+    }
+
+    // Owner Settings Card
+    if (groupOwnerSettingsCard) {
+        groupOwnerSettingsCard.classList.toggle("hidden", !myIsOwner);
+        if (myIsOwner) {
+            const isPub = g.visibility !== "private";
+            if (groupEditVisPublic) {
+                groupEditVisPublic.classList.toggle("active", isPub);
+                groupEditVisPublic.setAttribute("aria-pressed", String(isPub));
+            }
+            if (groupEditVisPrivate) {
+                groupEditVisPrivate.classList.toggle("active", !isPub);
+                groupEditVisPrivate.setAttribute("aria-pressed", String(!isPub));
+            }
+            if (groupEditApprovalToggle) {
+                const reqOn = Boolean(g.requireApproval);
+                groupEditApprovalToggle.setAttribute("aria-checked", String(reqOn));
+                groupEditApprovalToggle.classList.toggle("checked", reqOn);
+            }
+        }
+    }
+
+    // Pending Join Requests (Owner & Admins)
+    if (groupRequestsBlock && groupRequestsList) {
+        const showReqs = Boolean(myCanMod && activeGroupRequests.length > 0);
+        groupRequestsBlock.classList.toggle("hidden", !showReqs);
+        if (groupRequestsCount) groupRequestsCount.textContent = String(activeGroupRequests.length);
+        groupRequestsList.innerHTML = "";
+        if (showReqs) {
+            activeGroupRequests.forEach((req) => {
+                const li = document.createElement("li");
+                li.className = "participant-item mod-item";
+
+                const top = document.createElement("div");
+                top.className = "participant-top-row";
+
+                const idBtn = document.createElement("button");
+                idBtn.type = "button";
+                idBtn.className = "participant-id-btn";
+                idBtn.addEventListener("click", () => {
+                    closeGroupInfoModal();
+                    openUserProfileViewer(req.username);
+                });
+
+                const av = document.createElement("span");
+                av.className = "avatar avatar-xs";
+                renderAvatar(av, { photoUrl: req.photoUrl || "", name: req.displayName || req.username });
+
+                const lbl = document.createElement("span");
+                lbl.className = "participant-label-text";
+                lbl.textContent = `@${req.username}`;
+
+                idBtn.appendChild(av);
+                idBtn.appendChild(lbl);
+                top.appendChild(idBtn);
+
+                const actions = document.createElement("div");
+                actions.className = "mod-actions-row";
+
+                const approveBtn = document.createElement("button");
+                approveBtn.type = "button";
+                approveBtn.className = "mod-chip mod-chip-primary";
+                approveBtn.textContent = "Approve";
+                approveBtn.addEventListener("click", async () => {
+                    approveBtn.disabled = true;
+                    try {
+                        await approveGroupJoinRequest(g.id, req);
+                        showSnackbar(`Approved @${req.username}`);
+                    } catch (err) {
+                        console.error("Approve request failed:", err);
+                        approveBtn.disabled = false;
+                        showSnackbar("Could not approve request");
+                    }
+                });
+
+                const declineBtn = document.createElement("button");
+                declineBtn.type = "button";
+                declineBtn.className = "mod-chip mod-chip-danger";
+                declineBtn.textContent = "Decline";
+                declineBtn.addEventListener("click", async () => {
+                    declineBtn.disabled = true;
+                    try {
+                        await declineGroupJoinRequest(g.id, req.uid);
+                        showSnackbar(`Declined @${req.username}`);
+                    } catch (err) {
+                        console.error("Decline request failed:", err);
+                        declineBtn.disabled = false;
+                        showSnackbar("Could not decline request");
+                    }
+                });
+
+                actions.appendChild(approveBtn);
+                actions.appendChild(declineBtn);
+                li.appendChild(top);
+                li.appendChild(actions);
+                groupRequestsList.appendChild(li);
+            });
+        }
+    }
+
+    // Members List & Inline Moderation
+    const memberIds = Array.isArray(g.memberIds) ? g.memberIds : [];
+    const usernameMap = g.memberUsernames || {};
+    if (groupMembersCount) groupMembersCount.textContent = String(memberIds.length);
+    if (groupMembersList) {
+        groupMembersList.innerHTML = "";
+        memberIds.forEach((uid) => {
+            const uname = usernameMap[uid] || (uid === g.ownerId ? g.ownerUsername : "member");
+            const unameLower = String(uname || "").toLowerCase();
+            const cachedProfile = isValidUsernameFormat(uname) ? getCachedPublicProfileSync(uname) : null;
+            const targetIsOwner = uid === g.ownerId;
+            const targetIsAdmin = isGroupAdmin(g, uid);
+            const isMe = uid === myUid;
+
+            const canToggleAdmin = myIsOwner && !isMe && !targetIsOwner;
+            const canKickOrBan = myCanMod && !isMe && !targetIsOwner && (myIsOwner || !targetIsAdmin);
+
+            const li = document.createElement("li");
+            li.className = (canToggleAdmin || canKickOrBan) ? "participant-item mod-item" : "participant-item";
+
+            const top = document.createElement("div");
+            top.className = "participant-top-row";
+
+            const idBtn = document.createElement("button");
+            idBtn.type = "button";
+            idBtn.className = "participant-id-btn";
+            idBtn.addEventListener("click", () => {
+                closeGroupInfoModal();
+                openUserProfileViewer(cachedProfile || uname);
+            });
+
+            const av = document.createElement("span");
+            av.className = "avatar avatar-xs";
+            if (isValidUsernameFormat(uname)) av.dataset.profileAvatar = unameLower;
+            renderAvatar(av, {
+                photoUrl: cachedProfile ? cachedProfile.photoUrl : "",
+                name: (cachedProfile && cachedProfile.displayName) || uname
+            });
+
+            const lbl = document.createElement("span");
+            lbl.className = "participant-label-text";
+            if (isValidUsernameFormat(uname)) lbl.dataset.profileSender = unameLower;
+            lbl.textContent = (cachedProfile && cachedProfile.displayName && cachedProfile.displayName !== uname)
+                ? `${cachedProfile.displayName} · @${uname}`
+                : `@${uname}`;
+
+            idBtn.appendChild(av);
+            idBtn.appendChild(lbl);
+
+            const roleEl = document.createElement("span");
+            if (targetIsOwner) {
+                roleEl.className = "role-tag role-tag-owner";
+                roleEl.textContent = isMe ? "Owner · You" : "Owner";
+            } else if (targetIsAdmin) {
+                roleEl.className = "role-tag role-tag-admin";
+                roleEl.textContent = isMe ? "Admin · You" : "Admin";
+            } else {
+                roleEl.className = "participant-role";
+                roleEl.textContent = isMe ? "You" : "Member";
+            }
+
+            top.appendChild(idBtn);
+            top.appendChild(roleEl);
+
+            if (canToggleAdmin || canKickOrBan) {
+                li.appendChild(top);
+                const actions = document.createElement("div");
+                actions.className = "mod-actions-row";
+
+                if (canToggleAdmin) {
+                    const adminBtn = document.createElement("button");
+                    adminBtn.type = "button";
+                    adminBtn.className = "mod-chip";
+                    adminBtn.textContent = targetIsAdmin ? "Remove Admin" : "Make Admin";
+                    adminBtn.addEventListener("click", async () => {
+                        adminBtn.disabled = true;
+                        try {
+                            await setGroupAdminRole(g.id, uid, !targetIsAdmin);
+                            showSnackbar(!targetIsAdmin ? `Promoted @${uname} to admin` : `Removed admin from @${uname}`);
+                        } catch (err) {
+                            console.error("Set admin failed:", err);
+                            adminBtn.disabled = false;
+                            showSnackbar("Could not update admin role");
+                        }
+                    });
+                    actions.appendChild(adminBtn);
+                }
+
+                if (canKickOrBan) {
+                    const kickBtn = document.createElement("button");
+                    kickBtn.type = "button";
+                    kickBtn.className = "mod-chip";
+                    kickBtn.textContent = "Kick";
+                    kickBtn.addEventListener("click", async () => {
+                        kickBtn.disabled = true;
+                        try {
+                            await kickGroupMember(g.id, uid, myIsOwner);
+                            showSnackbar(`Kicked @${uname}`);
+                        } catch (err) {
+                            console.error("Kick member failed:", err);
+                            kickBtn.disabled = false;
+                            showSnackbar("Could not kick member");
+                        }
+                    });
+                    actions.appendChild(kickBtn);
+
+                    const banBtn = document.createElement("button");
+                    banBtn.type = "button";
+                    banBtn.className = "mod-chip mod-chip-danger";
+                    banBtn.textContent = "Ban";
+                    banBtn.addEventListener("click", async () => {
+                        banBtn.disabled = true;
+                        try {
+                            await banGroupMember(g.id, uid, myIsOwner);
+                            showSnackbar(`Banned @${uname}`);
+                        } catch (err) {
+                            console.error("Ban member failed:", err);
+                            banBtn.disabled = false;
+                            showSnackbar("Could not ban member");
+                        }
+                    });
+                    actions.appendChild(banBtn);
+                }
+
+                li.appendChild(actions);
+            } else {
+                li.appendChild(idBtn);
+                li.appendChild(roleEl);
+            }
+
+            groupMembersList.appendChild(li);
+            if (isValidUsernameFormat(uname)) {
+                fetchCachedPublicProfile(uname);
+            }
+        });
+    }
+
+    // Banned Users List (Owner & Admins)
+    const bannedIds = Array.isArray(g.bannedIds) ? g.bannedIds : [];
+    if (groupBannedBlock && groupBannedList) {
+        const showBanned = Boolean(myCanMod && bannedIds.length > 0);
+        groupBannedBlock.classList.toggle("hidden", !showBanned);
+        groupBannedList.innerHTML = "";
+        if (showBanned) {
+            bannedIds.forEach((uid) => {
+                const uname = usernameMap[uid] || uid.slice(0, 10);
+                const li = document.createElement("li");
+                li.className = "participant-item";
+
+                const lbl = document.createElement("span");
+                lbl.className = "participant-label-text";
+                lbl.textContent = usernameMap[uid] ? `@${uname}` : `User ${uname}`;
+
+                const unbanBtn = document.createElement("button");
+                unbanBtn.type = "button";
+                unbanBtn.className = "mod-chip";
+                unbanBtn.textContent = "Unban";
+                unbanBtn.addEventListener("click", async () => {
+                    unbanBtn.disabled = true;
+                    try {
+                        await unbanGroupMember(g.id, uid);
+                        showSnackbar(`Unbanned @${uname}`);
+                    } catch (err) {
+                        console.error("Unban failed:", err);
+                        unbanBtn.disabled = false;
+                        showSnackbar("Could not unban user");
+                    }
+                });
+
+                li.appendChild(lbl);
+                li.appendChild(unbanBtn);
+                groupBannedList.appendChild(li);
+            });
+        }
+    }
+
+    if (groupLeaveBtn) groupLeaveBtn.classList.toggle("hidden", myIsOwner);
+    if (groupDeleteBtn) groupDeleteBtn.classList.toggle("hidden", !myIsOwner);
+}
+
+// Owner settings live updates
+if (groupEditVisPublic) {
+    groupEditVisPublic.addEventListener("click", async () => {
+        if (!activeGroup || !currentUserProfile || !isGroupOwner(activeGroup, currentUserProfile.uid)) return;
+        if (activeGroup.visibility === "public") return;
+        try {
+            await updateGroupSettings(activeGroup.id, { visibility: "public" });
+            showSnackbar("Group is now Public");
+        } catch (err) {
+            console.error("Update visibility failed:", err);
+            showSnackbar("Could not update group visibility");
+        }
+    });
+}
+
+if (groupEditVisPrivate) {
+    groupEditVisPrivate.addEventListener("click", async () => {
+        if (!activeGroup || !currentUserProfile || !isGroupOwner(activeGroup, currentUserProfile.uid)) return;
+        if (activeGroup.visibility === "private") return;
+        try {
+            await updateGroupSettings(activeGroup.id, { visibility: "private" });
+            showSnackbar("Group is now Private (link only)");
+        } catch (err) {
+            console.error("Update visibility failed:", err);
+            showSnackbar("Could not update group visibility");
+        }
+    });
+}
+
+if (groupEditApprovalToggle) {
+    groupEditApprovalToggle.addEventListener("click", async () => {
+        if (!activeGroup || !currentUserProfile || !isGroupOwner(activeGroup, currentUserProfile.uid)) return;
+        const nextVal = !activeGroup.requireApproval;
+        try {
+            await updateGroupSettings(activeGroup.id, { requireApproval: nextVal });
+            showSnackbar(nextVal ? "Join approval enabled" : "Join approval disabled");
+        } catch (err) {
+            console.error("Update approval toggle failed:", err);
+            showSnackbar("Could not update approval setting");
+        }
+    });
+}
+
+if (groupLeaveBtn) {
+    groupLeaveBtn.addEventListener("click", async () => {
+        if (!activeGroup || !currentUserProfile || isGroupOwner(activeGroup, currentUserProfile.uid)) return;
+        groupLeaveBtn.disabled = true;
+        try {
+            const gName = activeGroup.name;
+            await leavePermanentGroup(activeGroup.id, currentUserProfile.uid);
+            closeGroupInfoModal();
+            leaveChat();
+            showSnackbar(`Left ${gName}`);
+        } catch (err) {
+            console.error("Leave group failed:", err);
+            showSnackbar("Could not leave group");
+        } finally {
+            groupLeaveBtn.disabled = false;
+        }
+    });
+}
+
+if (groupDeleteBtn) {
+    groupDeleteBtn.addEventListener("click", async () => {
+        if (!activeGroup || !currentUserProfile || !isGroupOwner(activeGroup, currentUserProfile.uid)) return;
+        const labelSpan = groupDeleteBtn.querySelector("span");
+        if (!pendingDeleteGroupConfirm) {
+            pendingDeleteGroupConfirm = true;
+            if (labelSpan) labelSpan.textContent = "Tap again to confirm delete";
+            return;
+        }
+        groupDeleteBtn.disabled = true;
+        try {
+            const gName = activeGroup.name;
+            await deletePermanentGroup(activeGroup.id);
+            closeGroupInfoModal();
+            leaveChat();
+            showSnackbar(`Deleted "${gName}"`);
+        } catch (err) {
+            console.error("Delete group failed:", err);
+            showSnackbar("Could not delete group");
+        } finally {
+            pendingDeleteGroupConfirm = false;
+            groupDeleteBtn.disabled = false;
+            if (labelSpan) labelSpan.textContent = "Delete permanent group";
+        }
+    });
+}
+
+// Group Invite Link Modal (/?group=<groupId>)
+async function openGroupInviteModal(groupId) {
+    if (!groupInviteOverlay || !groupId) return;
+    activeInviteGroup = null;
+    if (groupInviteError) groupInviteError.textContent = "";
+    if (groupInviteStatus) {
+        groupInviteStatus.textContent = "";
+        groupInviteStatus.classList.add("hidden");
+    }
+
+    if (!currentUserProfile) {
+        renderAvatar(groupInviteAvatar, { photoUrl: "", name: "Group" });
+        if (groupInviteName) groupInviteName.textContent = "Permanent Group Invite";
+        if (groupInviteMeta) groupInviteMeta.textContent = "Sign in to view and join this permanent group";
+        if (groupInviteDesc) {
+            groupInviteDesc.textContent = "Permanent groups save history and roles to your ChatSphere account.";
+            groupInviteDesc.classList.remove("hidden");
+        }
+        if (groupInviteActionBtn) groupInviteActionBtn.classList.add("hidden");
+        if (groupInviteSignInBtn) groupInviteSignInBtn.classList.remove("hidden");
+        groupInviteOverlay.classList.add("open");
+        groupInviteOverlay.setAttribute("aria-hidden", "false");
+        return;
+    }
+
+    if (groupInviteSignInBtn) groupInviteSignInBtn.classList.add("hidden");
+    if (groupInviteActionBtn) {
+        groupInviteActionBtn.classList.remove("hidden");
+        groupInviteActionBtn.disabled = true;
+        const sp = groupInviteActionBtn.querySelector("span");
+        if (sp) sp.textContent = "Loading...";
+    }
+    groupInviteOverlay.classList.add("open");
+    groupInviteOverlay.setAttribute("aria-hidden", "false");
+
+    try {
+        const group = await getGroupById(groupId);
+        if (!group) {
+            renderAvatar(groupInviteAvatar, { photoUrl: "", name: "?" });
+            if (groupInviteName) groupInviteName.textContent = "Group not found";
+            if (groupInviteMeta) groupInviteMeta.textContent = "This invite link may have expired or been deleted.";
+            if (groupInviteDesc) groupInviteDesc.classList.add("hidden");
+            if (groupInviteActionBtn) groupInviteActionBtn.classList.add("hidden");
+            return;
+        }
+
+        const myUid = currentUserProfile.uid;
+        if (Array.isArray(group.memberIds) && group.memberIds.includes(myUid)) {
+            closeGroupInviteModal(true);
+            openGroupChat(group);
+            return;
+        }
+
+        activeInviteGroup = group;
+        renderAvatar(groupInviteAvatar, { photoUrl: "", name: group.name });
+        if (groupInviteName) groupInviteName.textContent = group.name;
+        const memberCount = Array.isArray(group.memberIds) ? group.memberIds.length : 1;
+        const visStr = group.visibility === "private" ? "Private group" : "Public group";
+        const appStr = group.requireApproval ? " · Owner approval required" : "";
+        if (groupInviteMeta) {
+            groupInviteMeta.textContent = `${visStr} · ${memberCount} ${memberCount === 1 ? "member" : "members"}${appStr}`;
+        }
+        if (groupInviteDesc) {
+            const d = String(group.description || "").trim();
+            groupInviteDesc.textContent = d;
+            groupInviteDesc.classList.toggle("hidden", !d);
+        }
+
+        const isBanned = Array.isArray(group.bannedIds) && group.bannedIds.includes(myUid);
+        if (isBanned) {
+            if (groupInviteError) groupInviteError.textContent = "You are banned from joining this group.";
+            if (groupInviteActionBtn) groupInviteActionBtn.classList.add("hidden");
+            return;
+        }
+
+        if (group.requireApproval) {
+            const existingReq = await getMyJoinRequest(group.id, myUid);
+            if (existingReq) {
+                if (groupInviteStatus) {
+                    groupInviteStatus.textContent = "Your join request is pending approval from the group owner or an admin.";
+                    groupInviteStatus.classList.remove("hidden");
+                }
+                if (groupInviteActionBtn) {
+                    groupInviteActionBtn.disabled = true;
+                    const sp = groupInviteActionBtn.querySelector("span");
+                    if (sp) sp.textContent = "Request Pending";
+                }
+                return;
+            }
+            if (groupInviteActionBtn) {
+                groupInviteActionBtn.disabled = false;
+                const sp = groupInviteActionBtn.querySelector("span");
+                if (sp) sp.textContent = "Request to Join";
+            }
+        } else {
+            if (groupInviteActionBtn) {
+                groupInviteActionBtn.disabled = false;
+                const sp = groupInviteActionBtn.querySelector("span");
+                if (sp) sp.textContent = "Join Group";
+            }
+        }
+    } catch (err) {
+        console.error("Failed loading group invite:", err);
+        if (groupInviteError) groupInviteError.textContent = "Could not load this group invite.";
+        if (groupInviteActionBtn) groupInviteActionBtn.classList.add("hidden");
+    }
+}
+
+function closeGroupInviteModal(clearPending = false) {
+    if (!groupInviteOverlay) return;
+    groupInviteOverlay.classList.remove("open");
+    groupInviteOverlay.setAttribute("aria-hidden", "true");
+    activeInviteGroup = null;
+    if (clearPending) {
+        pendingInviteGroupId = null;
+        clearGroupInviteParamFromUrl();
+    }
+}
+
+if (closeGroupInvite) closeGroupInvite.addEventListener("click", () => closeGroupInviteModal(true));
+if (groupInviteOverlay) {
+    groupInviteOverlay.addEventListener("click", (event) => {
+        if (event.target === groupInviteOverlay) closeGroupInviteModal(true);
+    });
+}
+if (groupInviteSignInBtn) {
+    groupInviteSignInBtn.addEventListener("click", () => {
+        closeGroupInviteModal(false);
+        openAuthModal("main");
+    });
+}
+if (groupInviteActionBtn) {
+    groupInviteActionBtn.addEventListener("click", async () => {
+        if (!activeInviteGroup || !currentUserProfile) return;
+        groupInviteActionBtn.disabled = true;
+        if (groupInviteError) groupInviteError.textContent = "";
+        try {
+            if (activeInviteGroup.requireApproval) {
+                await requestToJoinGroup(activeInviteGroup.id, currentUserProfile);
+                if (groupInviteStatus) {
+                    groupInviteStatus.textContent = "Join request sent! You will automatically see the group once the owner or an admin approves you.";
+                    groupInviteStatus.classList.remove("hidden");
+                }
+                const sp = groupInviteActionBtn.querySelector("span");
+                if (sp) sp.textContent = "Request Pending";
+                pendingInviteGroupId = null;
+                clearGroupInviteParamFromUrl();
+                showSnackbar("Join request sent");
+            } else {
+                const targetGroup = activeInviteGroup;
+                await joinGroupDirectly(targetGroup.id, currentUserProfile);
+                const fresh = await getGroupById(targetGroup.id);
+                closeGroupInviteModal(true);
+                openGroupChat(fresh || targetGroup);
+                showSnackbar(`Joined ${targetGroup.name}`);
+            }
+        } catch (err) {
+            console.error("Group invite action failed:", err);
+            if (groupInviteError) groupInviteError.textContent = "Could not complete request. Please try again.";
+            groupInviteActionBtn.disabled = false;
+        }
+    });
+}
 
 
 // =========================
@@ -3240,6 +5454,26 @@ if (roomInfoOverlay) {
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+        if (messageActionOverlay && messageActionOverlay.classList.contains("open")) {
+            closeMessageActionMenu();
+            return;
+        }
+        if (clearDmOverlay && clearDmOverlay.classList.contains("open")) {
+            closeClearDmModal();
+            return;
+        }
+        if (createGroupOverlay && createGroupOverlay.classList.contains("open")) {
+            closeCreateGroupModal();
+            return;
+        }
+        if (groupInfoOverlay && groupInfoOverlay.classList.contains("open")) {
+            closeGroupInfoModal();
+            return;
+        }
+        if (groupInviteOverlay && groupInviteOverlay.classList.contains("open")) {
+            closeGroupInviteModal(true);
+            return;
+        }
         if (roomInfoOverlay && roomInfoOverlay.classList.contains("open")) {
             closeSheet();
             return;
@@ -3262,6 +5496,10 @@ document.addEventListener("keydown", (event) => {
         }
         if (wsSearchOverlay && wsSearchOverlay.classList.contains("open")) {
             closeWsSearchOverlay();
+            return;
+        }
+        if (editingMessage) {
+            cancelEditingMessage();
         }
     }
 });
@@ -3292,6 +5530,11 @@ async function bootstrap() {
                     !(authOverlay && authOverlay.classList.contains("open"))
                 ) {
                     openInviteJoinModal(pendingInviteRoomCode);
+                } else if (
+                    pendingInviteGroupId &&
+                    !(authOverlay && authOverlay.classList.contains("open"))
+                ) {
+                    openGroupInviteModal(pendingInviteGroupId);
                 }
                 return;
             }

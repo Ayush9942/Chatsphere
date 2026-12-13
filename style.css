@@ -2148,7 +2148,7 @@ body.workspace-active {
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 16px;
+    padding: 16px 16px calc(86px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -3054,6 +3054,454 @@ body.workspace-active {
 .settings-dev-link {
     width: 100%;
     text-decoration: none;
+}
+
+/* ==========================================================================
+   Circular + FAB (Permanent Groups)
+   ========================================================================== */
+.ws-fab {
+    position: absolute;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 15;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 1px solid var(--md-outline-strong);
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.58), 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: transform var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.ws-fab svg {
+    width: 24px;
+    height: 24px;
+}
+
+.ws-fab:hover {
+    background: var(--md-primary-hover);
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 16px 32px -6px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ws-fab:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.ws-fab:focus-visible {
+    outline: 2px solid var(--md-primary);
+    outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Pinned Message Bar & Edit Mode Banner
+   ========================================================================== */
+.pinned-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--glass-surface-strong);
+    border-bottom: 1px solid var(--md-divider);
+    flex-shrink: 0;
+}
+
+.pinned-bar-btn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: none;
+    color: var(--md-on-surface);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.pinned-bar-btn:hover {
+    background: var(--md-primary-container);
+}
+
+.pinned-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.pinned-bar-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+}
+
+.pinned-bar-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--md-on-surface-variant);
+}
+
+.pinned-bar-text {
+    font-size: 13px;
+    color: var(--md-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pinned-bar-unpin {
+    flex-shrink: 0;
+}
+
+.edit-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    border-left: 3px solid var(--md-primary);
+}
+
+.edit-banner-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 2px;
+}
+
+.edit-banner-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--md-on-surface);
+}
+
+.edit-banner-text {
+    font-size: 13px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Message Bubble Actions, Edited Tag & Jump Highlight
+   ========================================================================== */
+.message-bubble-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.message-row.sent .message-bubble-wrap {
+    flex-direction: row-reverse;
+}
+
+.msg-more-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--md-on-surface-variant);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.45;
+    flex-shrink: 0;
+    transition: opacity var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.message-row:hover .msg-more-btn,
+.msg-more-btn:hover,
+.msg-more-btn:focus-visible {
+    opacity: 1;
+    background: var(--md-primary-container);
+    border-color: var(--md-outline);
+    color: var(--md-on-surface);
+}
+
+.msg-more-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+@media (hover: none) {
+    .msg-more-btn {
+        opacity: 0.72;
+    }
+}
+
+.message-edited-tag {
+    font-size: 10px;
+    font-style: italic;
+    color: var(--md-on-surface-variant);
+    opacity: 0.85;
+}
+
+@keyframes msgHighlightPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(244, 244, 246, 0.55);
+    }
+    40% {
+        box-shadow: 0 0 0 4px rgba(244, 244, 246, 0.35);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(244, 244, 246, 0);
+    }
+}
+
+.message-row.message-highlight .message {
+    animation: msgHighlightPulse 1.4s var(--ease-standard);
+}
+
+/* ==========================================================================
+   Message Actions Sheet & Confirmation Dialog
+   ========================================================================== */
+.action-menu-sheet {
+    max-width: 400px;
+}
+
+.msg-action-preview {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    font-size: 13px;
+    color: var(--md-on-surface-variant);
+    line-height: 1.45;
+    margin-bottom: 14px;
+    max-height: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+}
+
+.msg-action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.msg-action-item {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--md-outline);
+    background: var(--glass-surface-subtle);
+    color: var(--md-on-surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.msg-action-item:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.msg-action-item.danger {
+    color: var(--md-error);
+    border-color: rgba(248, 113, 113, 0.22);
+}
+
+.msg-action-item.danger:hover {
+    background: var(--md-error-soft);
+    border-color: rgba(248, 113, 113, 0.42);
+}
+
+/* ==========================================================================
+   Permanent Groups UI & Moderation Controls
+   ========================================================================== */
+.ws-group-title-row,
+.group-info-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.ws-group-subtitle {
+    font-size: 12px;
+    color: var(--md-on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.req-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.group-vis-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.group-explore-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.group-info-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.group-owner-toggle-row {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--md-divider);
+}
+
+.participant-item.mod-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-surface-subtle);
+    border: 1px solid var(--md-outline);
+}
+
+.participant-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.participant-top-row .participant-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.role-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.role-tag-owner {
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    border-color: transparent;
+}
+
+.role-tag-admin {
+    background: var(--md-primary-container-hover);
+    color: var(--md-on-surface);
+    border-color: var(--md-outline-strong);
+}
+
+.mod-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mod-chip {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--md-outline);
+    background: var(--md-primary-container);
+    color: var(--md-on-surface);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.mod-chip:hover {
+    background: var(--md-primary-container-hover);
+    border-color: var(--md-outline-strong);
+}
+
+.mod-chip-primary {
+    background: var(--md-primary);
+    color: var(--md-on-primary);
+    border-color: transparent;
+}
+
+.mod-chip-primary:hover {
+    background: var(--md-primary-hover);
+}
+
+.mod-chip-danger {
+    color: var(--md-error);
+    border-color: rgba(248, 113, 113, 0.25);
+    background: transparent;
+}
+
+.mod-chip-danger:hover {
+    background: var(--md-error-soft);
+    border-color: rgba(248, 113, 113, 0.45);
 }
 
 /* ==========================================================================
