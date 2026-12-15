@@ -55,8 +55,9 @@
     --orb-2: rgba(186, 190, 204, 0.055);
     --orb-3: rgba(128, 132, 148, 0.045);
 
-    /* Logo Frame */
-    --logo-frame-bg: rgba(255, 255, 255, 0.92);
+    /* Logo Depth */
+    --logo-drop-shadow: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+    --logo-icon-shadow: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.34));
 
     /* Motion */
     --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
@@ -114,7 +115,8 @@ html.light {
     --orb-2: rgba(100, 104, 120, 0.055);
     --orb-3: rgba(160, 164, 178, 0.06);
 
-    --logo-frame-bg: #ffffff;
+    --logo-drop-shadow: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.14));
+    --logo-icon-shadow: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
 }
 
 /* ==========================================================================
@@ -254,12 +256,11 @@ textarea:focus-visible {
 }
 
 .brand-icon-frame {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--logo-frame-bg);
-    border: 1px solid var(--md-outline);
+    width: 38px;
+    height: 38px;
+    background: transparent;
+    border: none;
+    overflow: visible;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -267,17 +268,17 @@ textarea:focus-visible {
 }
 
 .brand-icon-frame.small {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 32px;
+    height: 32px;
 }
 
 .brand-icon {
     width: 100%;
     height: 100%;
-    padding: 3px;
+    padding: 0;
     object-fit: contain;
     display: block;
+    filter: var(--logo-icon-shadow);
 }
 
 .brand-wordmark {
@@ -529,15 +530,14 @@ html.light .theme-toggle .icon-moon {
 }
 
 .hero-emblem {
-    width: 152px;
-    height: 128px;
-    padding: 10px;
-    border-radius: 22px;
-    overflow: hidden;
-    background: var(--logo-frame-bg);
-    border: 1px solid var(--md-outline);
-    box-shadow: var(--glass-shadow-sm);
-    margin-bottom: 24px;
+    width: 104px;
+    height: 104px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+    margin-bottom: 22px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -548,6 +548,7 @@ html.light .theme-toggle .icon-moon {
     height: 100%;
     object-fit: contain;
     display: block;
+    filter: var(--logo-drop-shadow);
 }
 
 .hero-title {
@@ -2271,9 +2272,9 @@ body.workspace-active {
 }
 
 .ws-empty-emblem {
-    width: 120px;
-    height: 100px;
-    margin-bottom: 20px;
+    width: 96px;
+    height: 96px;
+    margin-bottom: 18px;
 }
 
 .ws-empty-title {
@@ -2668,10 +2669,9 @@ body.workspace-active {
     }
 
     .hero-emblem {
-        width: 128px;
-        height: 108px;
-        padding: 8px;
-        border-radius: 18px;
+        width: 84px;
+        height: 84px;
+        padding: 0;
         margin-bottom: 16px;
     }
 
