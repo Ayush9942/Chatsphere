@@ -43,6 +43,7 @@ import {
     deleteGroupMessageForMe,
     deleteGroupMessageForEveryone,
     pinGroupMessage,
+    markGroupMessagesAsSeen,
     joinGroupDirectly,
     requestToJoinGroup,
     getMyJoinRequest,
@@ -334,8 +335,17 @@ const msgActionPreview = document.getElementById("msgActionPreview");
 const msgActionEditBtn = document.getElementById("msgActionEditBtn");
 const msgActionPinBtn = document.getElementById("msgActionPinBtn");
 const msgActionPinLabel = document.getElementById("msgActionPinLabel");
+const msgActionSeenByBtn = document.getElementById("msgActionSeenByBtn");
+const msgActionSeenByLabel = document.getElementById("msgActionSeenByLabel");
+const msgActionSeenByCount = document.getElementById("msgActionSeenByCount");
 const msgActionDeleteMeBtn = document.getElementById("msgActionDeleteMeBtn");
 const msgActionDeleteAllBtn = document.getElementById("msgActionDeleteAllBtn");
+
+const messageSeenOverlay = document.getElementById("messageSeenOverlay");
+const closeMessageSeen = document.getElementById("closeMessageSeen");
+const msgSeenPreview = document.getElementById("msgSeenPreview");
+const msgSeenSubtitle = document.getElementById("msgSeenSubtitle");
+const msgSeenList = document.getElementById("msgSeenList");
 
 const clearDmOverlay = document.getElementById("clearDmOverlay");
 const closeClearDm = document.getElementById("closeClearDm");
@@ -460,6 +470,8 @@ let groupMessagesUnsubscribe = null;
 let groupRequestsUnsubscribe = null;
 let activeGroupRequests = [];
 let latestGroupMessages = [];
+let markingGroupSeenIds = new Set();
+let pendingGroupSeen = { groupId: null, ids: new Set() };
 let draftGroupVisibility = "public";
 let draftGroupRequireApproval = false;
 let activeInviteGroup = null;
@@ -468,6 +480,7 @@ let pendingDeleteGroupConfirm = false;
 // Message actions & editing state
 let editingMessage = null; // { mode: "dm"|"group"|"room", id, text } | null
 let selectedActionMessage = null; // { mode, id, text, senderUsername, senderId, isSelf } | null
+let activeSeenViewerMessage = null; // { mode: "group"|"room", id, text } | null
 
 let messageCount = 0;
 let snackbarTimer = null;
@@ -2077,6 +2090,7 @@ document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
         flushPendingRoomSeenReceipts();
         flushPendingDmSeenReceipts();
+        flushPendingGroupSeenReceipts();
     }
 });
 
@@ -2891,6 +2905,11 @@ function flushPendingRoomSeenReceipts() {
     const ids = Array.from(pendingRoomSeenIds);
     pendingRoomSeenIds.clear();
     socket.send(JSON.stringify({ type: "seen", messageIds: ids }));
+    sendRoomControlPacket({
+        action: "seen-receipt",
+        messageIds: ids,
+        seenAt: Date.now()
+    });
 }
 
 async function openRoomChat(roomCodeValue, explicitIdentity = null) {
@@ -3106,7 +3125,7 @@ function connectToRoomSocket(roomCodeValue, identity) {
             if (data.text.startsWith(ROOM_CTRL_PREFIX)) {
                 try {
                     const ctrl = JSON.parse(data.text.slice(ROOM_CTRL_PREFIX.length));
-                    handleRoomControlPacket(ctrl, senderName);
+                    handleRoomControlPacket(ctrl, senderName, Boolean(data.isGuest));
                 } catch (err) {
                     console.warn("Malformed room control packet:", err);
                 }
@@ -3141,15 +3160,23 @@ function connectToRoomSocket(roomCodeValue, identity) {
                 senderUsername: senderName,
                 isSelf: false,
                 isEdited: false,
+                seenBy: new Map(),
                 ...rendered
             });
 
-            // Send seen receipt when visible
-            if (data.id) {
+            // Send seen receipt (ticks + who/when receipt) when visible
+            if (msgId) {
                 if (document.visibilityState === "visible" && socket && socket.readyState === WebSocket.OPEN) {
-                    socket.send(JSON.stringify({ type: "seen", messageIds: [data.id] }));
+                    if (data.id) {
+                        socket.send(JSON.stringify({ type: "seen", messageIds: [data.id] }));
+                    }
+                    sendRoomControlPacket({
+                        action: "seen-receipt",
+                        messageIds: [msgId],
+                        seenAt: Date.now()
+                    });
                 } else {
-                    pendingRoomSeenIds.add(data.id);
+                    pendingRoomSeenIds.add(msgId);
                 }
             }
 
@@ -3674,6 +3701,7 @@ async function send() {
             senderUsername: myUsername,
             isSelf: true,
             isEdited: false,
+            seenBy: new Map(),
             ...rendered
         });
 
@@ -3716,6 +3744,7 @@ if (wsMessageInput) {
 function leaveChat() {
     closeSheet();
     closeMessageActionMenu();
+    closeMessageSeenModal();
     closeClearDmModal();
     closeGroupInfoModal();
     cancelEditingMessage();
@@ -3886,10 +3915,56 @@ function renderRoomBannedLists() {
     });
 }
 
-function handleRoomControlPacket(ctrl, senderName) {
+function handleRoomControlPacket(ctrl, senderName, isGuestSender = false) {
     if (!ctrl || !ctrl.action || chatMode !== "room") return;
     const myName = getMyRoomIdentityName();
     const myLower = myName.toLowerCase();
+
+    if (ctrl.action === "seen-receipt" && Array.isArray(ctrl.messageIds)) {
+        const readerName = String(senderName || "").trim();
+        const readerLower = readerName.toLowerCase();
+        if (!readerLower) return;
+        const seenAt = Number(ctrl.seenAt) || Date.now();
+        let shouldRefreshModal = false;
+
+        ctrl.messageIds.forEach((msgId) => {
+            const entry = roomMessagesStore.get(msgId);
+            if (!entry) return;
+            if (String(entry.senderUsername || "").toLowerCase() === readerLower) return;
+            if (!entry.seenBy) entry.seenBy = new Map();
+            if (!entry.seenBy.has(readerLower)) {
+                entry.seenBy.set(readerLower, {
+                    username: readerName,
+                    displayName: readerName,
+                    isGuest: Boolean(isGuestSender),
+                    seenAt
+                });
+            }
+            if (entry.isSelf && entry.tickEl) {
+                updateTickElement(entry.tickEl, "seen");
+            }
+            if (
+                activeSeenViewerMessage &&
+                activeSeenViewerMessage.mode === "room" &&
+                activeSeenViewerMessage.id === msgId
+            ) {
+                shouldRefreshModal = true;
+            }
+            if (
+                selectedActionMessage &&
+                selectedActionMessage.mode === "room" &&
+                selectedActionMessage.id === msgId &&
+                msgActionSeenByCount
+            ) {
+                msgActionSeenByCount.textContent = String(entry.seenBy.size);
+            }
+        });
+
+        if (shouldRefreshModal && messageSeenOverlay && messageSeenOverlay.classList.contains("open")) {
+            renderMessageSeenModal();
+        }
+        return;
+    }
 
     if (ctrl.action === "edit" && ctrl.id && typeof ctrl.text === "string") {
         const entry = roomMessagesStore.get(ctrl.id);
@@ -4129,6 +4204,189 @@ function cancelEditingMessage() {
 if (wsCancelEditBtn) wsCancelEditBtn.addEventListener("click", cancelEditingMessage);
 if (guestCancelEditBtn) guestCancelEditBtn.addEventListener("click", cancelEditingMessage);
 
+function formatSeenTimestamp(dateInput) {
+    if (!dateInput) return "Just now";
+    const d = typeof dateInput.toDate === "function"
+        ? dateInput.toDate()
+        : (dateInput instanceof Date ? dateInput : new Date(dateInput));
+    if (Number.isNaN(d.getTime())) return "Just now";
+
+    const now = new Date();
+    const sameDay =
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate();
+    const timePart = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (sameDay) {
+        return `Today · ${timePart}`;
+    }
+    const datePart = d.toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+        ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {})
+    });
+    return `${datePart} · ${timePart}`;
+}
+
+function getSeenEntriesForMessage(mode, messageId) {
+    if (!messageId) return [];
+
+    if (mode === "group") {
+        const msg = latestGroupMessages.find((m) => m.id === messageId);
+        if (!msg || !msg.seenBy || typeof msg.seenBy !== "object") return [];
+        const list = [];
+        Object.entries(msg.seenBy).forEach(([uid, info]) => {
+            if (!info || uid === msg.senderId) return;
+            list.push({
+                uid,
+                username: info.username || "member",
+                displayName: info.displayName || info.username || "Member",
+                isGuest: false,
+                seenAt: info.seenAt || null,
+                seenAtMs: toMillis(info.seenAt)
+            });
+        });
+        list.sort((a, b) => b.seenAtMs - a.seenAtMs);
+        return list;
+    }
+
+    if (mode === "room") {
+        const entry = roomMessagesStore.get(messageId);
+        if (!entry || !entry.seenBy) return [];
+        const list = Array.from(entry.seenBy.values()).map((info) => ({
+            uid: null,
+            username: info.username || "Participant",
+            displayName: info.displayName || info.username || "Participant",
+            isGuest: Boolean(info.isGuest),
+            seenAt: info.seenAt || null,
+            seenAtMs: toMillis(info.seenAt)
+        }));
+        list.sort((a, b) => b.seenAtMs - a.seenAtMs);
+        return list;
+    }
+
+    return [];
+}
+
+function renderMessageSeenModal() {
+    if (!activeSeenViewerMessage || !msgSeenList) return;
+    const { mode, id, text } = activeSeenViewerMessage;
+    const entries = getSeenEntriesForMessage(mode, id);
+
+    if (msgSeenPreview) msgSeenPreview.textContent = text || "";
+    if (msgSeenSubtitle) {
+        if (entries.length === 0) {
+            msgSeenSubtitle.textContent = "Not seen by anyone else yet.";
+        } else if (entries.length === 1) {
+            msgSeenSubtitle.textContent = "Seen by 1 person";
+        } else {
+            msgSeenSubtitle.textContent = `Seen by ${entries.length} people`;
+        }
+    }
+
+    msgSeenList.innerHTML = "";
+    if (!entries.length) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "empty-hint";
+        emptyLi.textContent = mode === "room"
+            ? "When people in this room view this message, their name and time will appear here."
+            : "When group members view this message, their name and time will appear here.";
+        msgSeenList.appendChild(emptyLi);
+        return;
+    }
+
+    entries.forEach((item) => {
+        const cleanUsername = String(item.username || "").replace(/^@/, "").trim();
+        const usernameLower = cleanUsername.toLowerCase();
+        const isRegistered = Boolean(!item.isGuest && isValidUsernameFormat(cleanUsername));
+        const cachedProfile = isRegistered ? getCachedPublicProfileSync(cleanUsername) : null;
+
+        const li = document.createElement("li");
+        li.className = "participant-item seen-by-row";
+
+        const idBtn = document.createElement("button");
+        idBtn.type = "button";
+        idBtn.className = "participant-id-btn";
+        idBtn.title = isRegistered ? `View @${cleanUsername}'s profile` : `View ${cleanUsername}'s info`;
+        idBtn.addEventListener("click", () => {
+            closeMessageSeenModal();
+            if (isRegistered) {
+                openUserProfileViewer(cachedProfile || cleanUsername);
+            } else {
+                openUserProfileViewer({
+                    username: cleanUsername,
+                    displayName: cleanUsername,
+                    isGuest: true,
+                    isOnline: true
+                });
+            }
+        });
+
+        const av = document.createElement("span");
+        av.className = "avatar avatar-xs";
+        av.setAttribute("aria-hidden", "true");
+        if (isRegistered) av.dataset.profileAvatar = usernameLower;
+        renderAvatar(av, {
+            photoUrl: cachedProfile ? cachedProfile.photoUrl : "",
+            name: (cachedProfile && cachedProfile.displayName) || item.displayName || cleanUsername
+        });
+
+        const lbl = document.createElement("span");
+        lbl.className = "participant-label-text";
+        if (isRegistered) {
+            lbl.dataset.profileSender = usernameLower;
+            const dName = (cachedProfile && cachedProfile.displayName) || item.displayName;
+            lbl.textContent = (dName && dName !== cleanUsername)
+                ? `${dName} · @${cleanUsername}`
+                : `@${cleanUsername}`;
+        } else {
+            lbl.textContent = item.isGuest ? `${cleanUsername} · Guest` : cleanUsername;
+        }
+
+        idBtn.appendChild(av);
+        idBtn.appendChild(lbl);
+
+        const timeEl = document.createElement("span");
+        timeEl.className = "seen-by-time tabular-nums";
+        timeEl.textContent = formatSeenTimestamp(item.seenAt);
+
+        li.appendChild(idBtn);
+        li.appendChild(timeEl);
+        msgSeenList.appendChild(li);
+
+        if (isRegistered) {
+            fetchCachedPublicProfile(cleanUsername);
+        }
+    });
+}
+
+function openMessageSeenModal(meta) {
+    if (!messageSeenOverlay || !meta || !meta.id) return;
+    if (meta.mode !== "group" && meta.mode !== "room") return;
+    activeSeenViewerMessage = {
+        mode: meta.mode,
+        id: meta.id,
+        text: meta.text || ""
+    };
+    renderMessageSeenModal();
+    messageSeenOverlay.classList.add("open");
+    messageSeenOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeMessageSeenModal() {
+    if (!messageSeenOverlay) return;
+    messageSeenOverlay.classList.remove("open");
+    messageSeenOverlay.setAttribute("aria-hidden", "true");
+    activeSeenViewerMessage = null;
+}
+
+if (closeMessageSeen) closeMessageSeen.addEventListener("click", closeMessageSeenModal);
+if (messageSeenOverlay) {
+    messageSeenOverlay.addEventListener("click", (event) => {
+        if (event.target === messageSeenOverlay) closeMessageSeenModal();
+    });
+}
+
 function openMessageActionMenu(meta) {
     if (!messageActionOverlay || !meta || !meta.id) return;
     selectedActionMessage = meta;
@@ -4141,6 +4399,7 @@ function openMessageActionMenu(meta) {
     const canPin = canPinInActiveChat();
     const pinned = getActivePinnedMessage();
     const isPinned = Boolean(pinned && pinned.id === meta.id);
+    const showSeenBy = meta.mode === "group" || meta.mode === "room";
 
     let canDeleteAll = Boolean(meta.isSelf);
     if (!canDeleteAll && meta.mode === "group" && activeGroup && currentUserProfile) {
@@ -4152,6 +4411,13 @@ function openMessageActionMenu(meta) {
     if (msgActionEditBtn) msgActionEditBtn.classList.toggle("hidden", !canEdit);
     if (msgActionPinBtn) msgActionPinBtn.classList.toggle("hidden", !canPin);
     if (msgActionPinLabel) msgActionPinLabel.textContent = isPinned ? "Unpin message" : "Pin message";
+    if (msgActionSeenByBtn) {
+        msgActionSeenByBtn.classList.toggle("hidden", !showSeenBy);
+        if (showSeenBy && msgActionSeenByCount) {
+            const seenEntries = getSeenEntriesForMessage(meta.mode, meta.id);
+            msgActionSeenByCount.textContent = String(seenEntries.length);
+        }
+    }
     if (msgActionDeleteAllBtn) msgActionDeleteAllBtn.classList.toggle("hidden", !canDeleteAll);
 
     messageActionOverlay.classList.add("open");
@@ -4178,6 +4444,16 @@ if (msgActionEditBtn) {
         closeMessageActionMenu();
         if (meta && meta.isSelf) {
             startEditingMessage(meta);
+        }
+    });
+}
+
+if (msgActionSeenByBtn) {
+    msgActionSeenByBtn.addEventListener("click", () => {
+        const meta = selectedActionMessage;
+        closeMessageActionMenu();
+        if (meta && (meta.mode === "group" || meta.mode === "room")) {
+            openMessageSeenModal(meta);
         }
     });
 }
@@ -4406,7 +4682,29 @@ function cleanupActiveGroupListeners() {
     activeGroup = null;
     activeGroupRequests = [];
     latestGroupMessages = [];
+    markingGroupSeenIds.clear();
+    pendingGroupSeen = { groupId: null, ids: new Set() };
     if (wsGroupReqBadge) wsGroupReqBadge.classList.add("hidden");
+}
+
+function flushPendingGroupSeenReceipts() {
+    if (
+        chatMode !== "group" ||
+        !activeGroup ||
+        !currentUserProfile ||
+        document.visibilityState !== "visible" ||
+        pendingGroupSeen.groupId !== activeGroup.id ||
+        pendingGroupSeen.ids.size === 0
+    ) {
+        return;
+    }
+    const ids = Array.from(pendingGroupSeen.ids);
+    pendingGroupSeen.ids.clear();
+    ids.forEach((id) => markingGroupSeenIds.add(id));
+    markGroupMessagesAsSeen(activeGroup.id, ids, currentUserProfile).catch((err) => {
+        ids.forEach((id) => markingGroupSeenIds.delete(id));
+        console.warn("Failed flushing group seen receipts:", err);
+    });
 }
 
 function renderGroupsSidebar() {
@@ -4504,8 +4802,15 @@ function renderActiveGroupMessages() {
         appendSystemMessage(`Welcome to ${activeGroup.name}. Permanent group history is saved automatically.`);
     }
 
+    const unseenIds = [];
+
     visible.forEach((msg) => {
         const isMine = msg.senderId === myUid;
+        const seenMap = (msg.seenBy && typeof msg.seenBy === "object") ? msg.seenBy : null;
+        const seenByOthersCount = seenMap
+            ? Object.keys(seenMap).filter((uid) => uid !== msg.senderId).length
+            : 0;
+
         appendChatBubble({
             id: msg.id,
             text: msg.text,
@@ -4515,7 +4820,7 @@ function renderActiveGroupMessages() {
             isGuestSender: false,
             showAvatar: true,
             timeDate: msg.createdAt,
-            tickStatus: isMine ? "delivered" : null,
+            tickStatus: isMine ? (seenByOthersCount > 0 ? "seen" : "delivered") : null,
             isEdited: Boolean(msg.editedAt),
             messageMeta: {
                 mode: "group",
@@ -4526,9 +4831,37 @@ function renderActiveGroupMessages() {
                 isSelf: isMine
             }
         });
+
+        if (!isMine && !(seenMap && seenMap[myUid]) && !markingGroupSeenIds.has(msg.id)) {
+            unseenIds.push(msg.id);
+        }
     });
 
     updateMessageCountDisplay();
+
+    // Mark unread group messages as seen with server timestamp
+    if (unseenIds.length > 0) {
+        if (document.visibilityState === "visible") {
+            unseenIds.forEach((id) => markingGroupSeenIds.add(id));
+            markGroupMessagesAsSeen(activeGroup.id, unseenIds, currentUserProfile).catch((err) => {
+                unseenIds.forEach((id) => markingGroupSeenIds.delete(id));
+                console.warn("Failed marking group messages seen:", err);
+            });
+        } else {
+            pendingGroupSeen.groupId = activeGroup.id;
+            unseenIds.forEach((id) => pendingGroupSeen.ids.add(id));
+        }
+    }
+
+    // Live-refresh Seen By modal if currently open for a group message
+    if (
+        activeSeenViewerMessage &&
+        activeSeenViewerMessage.mode === "group" &&
+        messageSeenOverlay &&
+        messageSeenOverlay.classList.contains("open")
+    ) {
+        renderMessageSeenModal();
+    }
 }
 
 function syncGroupRequestsSubscription() {
@@ -5454,6 +5787,10 @@ if (roomInfoOverlay) {
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+        if (messageSeenOverlay && messageSeenOverlay.classList.contains("open")) {
+            closeMessageSeenModal();
+            return;
+        }
         if (messageActionOverlay && messageActionOverlay.classList.contains("open")) {
             closeMessageActionMenu();
             return;

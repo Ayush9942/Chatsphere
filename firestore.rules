@@ -297,9 +297,20 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSeenReceiptEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['username', 'displayName', 'seenAt'])
+        && entry.keys().hasOnly(['username', 'displayName', 'seenAt'])
+        && isValidUsername(entry.username)
+        && entry.displayName is string
+        && entry.displayName.size() >= 1
+        && entry.displayName.size() <= 40
+        && entry.seenAt == request.time;
+    }
+
     function isValidGroupMessage(data) {
       return data.keys().hasAll(['senderId', 'senderUsername', 'text', 'createdAt'])
-        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'createdAt', 'editedAt', 'deletedFor'])
+        && data.keys().hasOnly(['senderId', 'senderUsername', 'text', 'createdAt', 'editedAt', 'deletedFor', 'seenBy'])
         && data.senderId is string
         && isValidId(data.senderId)
         && isValidUsername(data.senderUsername)
@@ -308,7 +319,8 @@ service cloud.firestore {
         && data.text.size() <= 2000
         && data.createdAt is timestamp
         && (!('editedAt' in data) || data.editedAt is timestamp)
-        && (!('deletedFor' in data) || (data.deletedFor is list && data.deletedFor.size() <= 100));
+        && (!('deletedFor' in data) || (data.deletedFor is list && data.deletedFor.size() <= 100))
+        && (!('seenBy' in data) || (data.seenBy is map && data.seenBy.size() <= 200));
     }
 
     function isValidJoinRequest(data, requesterUid) {
@@ -767,6 +779,7 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && !('editedAt' in incoming())
           && !('deletedFor' in incoming())
+          && !('seenBy' in incoming())
           && incoming().createdAt == request.time
           && isGroupMember(groupId);
 
@@ -790,6 +803,18 @@ service cloud.firestore {
               incoming().text == existing().text
               && request.auth.uid in incoming().deletedFor
               && incoming().diff(existing()).affectedKeys().hasOnly(['deletedFor'])
+            ) ||
+            // Action 3: Group member records their own seen receipt with server timestamp
+            (
+              request.auth.uid != existing().senderId
+              && incoming().text == existing().text
+              && incoming().diff(existing()).affectedKeys().hasOnly(['seenBy'])
+              && request.auth.uid in incoming().seenBy
+              && isValidSeenReceiptEntry(incoming().seenBy[request.auth.uid])
+              && (
+                (!('seenBy' in existing()) && incoming().seenBy.keys().hasOnly([request.auth.uid]))
+                || (('seenBy' in existing()) && incoming().seenBy.diff(existing().seenBy).affectedKeys().hasOnly([request.auth.uid]))
+              )
             )
           );
 

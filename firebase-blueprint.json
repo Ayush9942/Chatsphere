@@ -111,7 +111,8 @@
         "text": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "editedAt": { "type": "string", "format": "date-time" },
-        "deletedFor": { "type": "array", "items": { "type": "string" } }
+        "deletedFor": { "type": "array", "items": { "type": "string" } },
+        "seenBy": { "type": "object", "description": "Map of uid -> { username, displayName, seenAt } read receipts." }
       },
       "required": ["senderId", "senderUsername", "text", "createdAt"]
     },

@@ -1112,6 +1112,33 @@ export async function pinGroupMessage(groupId, pinnedPayload) {
     }
 }
 
+export async function markGroupMessagesAsSeen(groupId, messageIds, myProfile) {
+    if (!groupId || !Array.isArray(messageIds) || !messageIds.length || !myProfile || !myProfile.uid) return;
+    const path = `groups/${groupId}/messages`;
+    const cleanDisplayName = String(myProfile.displayName || myProfile.username || 'Member').trim().slice(0, 40) || myProfile.username;
+    const entry = {
+        username: myProfile.username,
+        displayName: cleanDisplayName,
+        seenAt: serverTimestamp()
+    };
+    const fieldKey = `seenBy.${myProfile.uid}`;
+
+    try {
+        for (let i = 0; i < messageIds.length; i += 400) {
+            const chunk = messageIds.slice(i, i + 400);
+            const batch = writeBatch(db);
+            chunk.forEach((msgId) => {
+                batch.update(doc(db, 'groups', groupId, 'messages', msgId), {
+                    [fieldKey]: entry
+                });
+            });
+            await batch.commit();
+        }
+    } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+}
+
 export async function joinGroupDirectly(groupId, myProfile) {
     if (!groupId || !myProfile || !myProfile.uid) return;
     const path = `groups/${groupId}`;

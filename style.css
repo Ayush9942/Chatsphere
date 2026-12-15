@@ -3505,6 +3505,55 @@ body.workspace-active {
 }
 
 /* ==========================================================================
+   Message Seen By (Read Receipts for Groups & Rooms)
+   ========================================================================== */
+.seen-count-pill {
+    margin-left: auto;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: var(--radius-sm);
+    background: var(--md-primary-container);
+    border: 1px solid var(--md-outline);
+    color: var(--md-on-surface-variant);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.seen-by-subtitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--md-on-surface-variant);
+    margin-bottom: 10px;
+}
+
+.seen-by-list {
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.seen-by-row {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--glass-surface-subtle);
+    border: 1px solid var(--md-outline);
+}
+
+.seen-by-time {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--md-on-surface-variant);
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
    Reduced Motion Compliance
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {

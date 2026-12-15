@@ -1526,6 +1526,15 @@
                     <span id="msgActionPinLabel">Pin message</span>
                 </button>
 
+                <button type="button" id="msgActionSeenByBtn" class="msg-action-item hidden">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <span id="msgActionSeenByLabel">Seen by</span>
+                    <span id="msgActionSeenByCount" class="seen-count-pill tabular-nums">0</span>
+                </button>
+
                 <button type="button" id="msgActionDeleteMeBtn" class="msg-action-item">
                     <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
@@ -1543,6 +1552,29 @@
                     <span>Delete for everyone</span>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- =========================
+         MESSAGE SEEN BY MODAL (GROUPS & ROOMS)
+    ========================== -->
+    <div id="messageSeenOverlay" class="sheet-overlay" aria-hidden="true">
+        <div class="glass-sheet action-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="msgSeenTitle">
+            <div class="sheet-handle" aria-hidden="true"></div>
+
+            <div class="sheet-header">
+                <h3 id="msgSeenTitle">Seen by</h3>
+                <button type="button" id="closeMessageSeen" class="icon-btn-sm" aria-label="Close seen by list">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6L6 18M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <p id="msgSeenPreview" class="msg-action-preview"></p>
+            <p id="msgSeenSubtitle" class="seen-by-subtitle"></p>
+
+            <ul id="msgSeenList" class="participants-list seen-by-list" aria-live="polite"></ul>
         </div>
     </div>
 
